@@ -10,3 +10,8 @@ mkdirSync('dist/legacy',{recursive:true})
 copyFileSync('legacy/index.html','dist/legacy/index.html')
 for(const file of ['index.html','style.css'])copyFileSync('src/'+file,'dist/'+file)
 await build({entryPoints:['src/main.js'],bundle:true,minify:true,outfile:'dist/game.js',target:'es2020'})
+for(const [font,style] of [['barlow-condensed','900-italic'],['space-grotesk','700-normal']]){
+const path='node_modules/@fontsource/'+font+'/'
+copyFileSync(path+'files/'+font+'-latin-'+style+'.woff2','dist/'+font+'.woff2')
+copyFileSync(path+'LICENSE','dist/'+font+'.txt')
+}
