@@ -1,0 +1,28 @@
+{
+  "name": "desk-rumble",
+  "version": "0.5.0",
+  "description": "",
+  "scripts": {
+    "test": "node test/sim.js",
+    "build": "node build.js",
+    "qa": "node test/browser.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gomyeonwon/desk-rumble-.git"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/gomyeonwon/desk-rumble-/issues"
+  },
+  "homepage": "https://github.com/gomyeonwon/desk-rumble-#readme",
+  "dependencies": {
+    "cannon-es": "^0.20.0",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "three": "^0.188.0"
+  }
+}
