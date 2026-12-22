@@ -9,14 +9,14 @@ const nearest=(p,a)=>a.sort((u,v)=>dist(p,u)-dist(p,v))[0]
 export class Match{
  constructor(bot=false){
  this.bot=bot;this.world=new World({gravity:new Vec3(0,-21,0),allowSleep:true})
- this.time=0;this.next=5;this.events=[];this.all=[];this.players=[]
+ this.time=0;this.next=4;this.events=[];this.all=[];this.players=[]
  this.floor=new Body({material:new Material(),shape:new Box(new Vec3(X,.35,Z)),position:new Vec3(0,-.35,0)})
  this.world.addBody(this.floor)
  for(let i=0;i<6;i++){
  let a=i*Math.PI/3
  this.players.push(this.add('toy',5*Math.sin(a),.55,2.65*Math.cos(a),i))
  }
- ;['ball','eraser','pencil','phone','mug','pencil','ball'].forEach((k,i)=>this.add(k,[-3,2,-1,5.6,-5.7,3.3,1][i]+rand(-.4,.4),.8,[0,1.9,1.5,0,0,-.6,-1.6][i]))
+ ;['ball','eraser','pencil','phone','mug','pencil','ball'].forEach((k,i)=>this.add(k,[-3,2,-1,5.18,-5.2,3.3,1][i]+rand(-.2,.2),.8,[0,1.9,1.5,0,0,-.2,-1.6][i]))
  }
  add(kind,x,y,z,id){
  const toy=kind==='toy',[w,h,d,m,f,b]=specs[kind]||[.37,.37,.37,1,.02,.03]
@@ -119,7 +119,7 @@ export class Match{
  this.time+=dt;
  if(this.time>this.next){
  this.next+=this.time<16?4:2.35
- const t=pick(this.live),q=this.add(pick(this.time<13?['eraser','pencil','ball','phone']:['duck','book','orange','duck','mug']),t.x+rand(-1,1),7,t.z+rand(-1,1))
+ const t=pick(this.live),q=this.add(this.time>=12&&this.time<14?'duck':pick(this.time<12?['eraser','pencil','ball','phone']:['duck','book','orange','duck','mug']),t.x+rand(-1,1),7,t.z+rand(-1,1))
  q.v.set(-q.x*.38,-1,-q.z*.38);q.body.angularVelocity.set(2,3,1)
  }
  for(let p of this.all){
@@ -138,7 +138,7 @@ export class Match{
  if(p.owner)continue
  if(this.time>45&&Math.hypot(p.x,p.z)>this.radius)p.hp-=dt*32
  if(p.at.y<-.6||p.hp<=0){
- this.release(p);p.dead=true;p.rank=this.live.length+1;this.world.removeBody(p.body);this.events.push(['out',p]);continue
+ this.release(p);p.dead=true;p.link=null;p.rank=this.live.length+1;this.world.removeBody(p.body);this.events.push(['out',p]);continue
  }
  if((p.stun-=dt)>0)continue
  if(!p.body.fixedRotation){
@@ -147,7 +147,7 @@ export class Match{
  if(p.id||this.bot){if((p.think-=dt)<=0)this.ai(p)}
  else {p.ax=input.x;p.az=input.z}
  if(p.swing<=0)this.face(p,p.ax,p.az)
- const speed=(p.id||this.bot?3.05:4.35)*(p.hold?.toy?.72:1)*(this.players[0].link===p?.78:1)
+ const speed=(p.id||this.bot?3.05:4.35)*(p.hold?.toy ? .72 : 1)*(this.players[0].link===p?.78:1)
  const drag=p.at.y<.54?.24:.035
  p.v.x+=(p.ax*speed-p.v.x)*drag;p.v.z+=(p.az*speed-p.v.z)*drag
  p.stride+=Math.hypot(p.v.x,p.v.z)*dt*4

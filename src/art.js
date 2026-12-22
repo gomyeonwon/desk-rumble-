@@ -13,9 +13,9 @@ function mesh(p,g,c,x,y,z){
  const a=new T.Mesh(g,material(c));a.position.set(x,y,z);a.castShadow=a.receiveShadow=true;p.add(a);return a
 }
 const box=(p,c,x,y,z,w,h,d,r=.02)=>mesh(p,cached('b'+[w,h,d,r],()=>r?new RoundedBoxGeometry(w,h,d,1,r):new T.BoxGeometry(w,h,d)),c,x,y,z)
-const ball=(p,c,x,y,z,w,h=w,d=w)=>{const a=mesh(p,cached('s',()=>new T.SphereGeometry(1,20,14)),c,x,y,z);a.scale.set(w,h,d);return a}
+const ball=(p,c,x,y,z,w,h=w,d=w)=>{const a=mesh(p,cached('s',()=>new T.SphereGeometry(1,14,9)),c,x,y,z);a.scale.set(w,h,d);return a}
 function cyl(p,c,x,y,z,r,h,axis='y',top=r){
- const a=mesh(p,cached('c'+[r,h,top],()=>new T.CylinderGeometry(top,r,h,24)),c,x,y,z)
+ const a=mesh(p,cached('c'+[r,h,top],()=>new T.CylinderGeometry(top,r,h,16)),c,x,y,z)
  if(axis==='x')a.rotation.z=-Math.PI/2
  if(axis==='z')a.rotation.x=Math.PI/2
  return a
@@ -37,8 +37,15 @@ export function batch(root){
  const inv=root.matrixWorld.clone().invert()
  root.traverse(o=>{
  if(!o.isMesh)return
- let a=sets.get(o.material)||[];sets.set(o.material,a)
+ const paint=o.material, combine=paint.isMeshStandardMaterial&&!paint.map&&paint.metalness<.3
+ const m=combine?cached('vertices',()=>new T.MeshStandardMaterial({vertexColors:true,roughness:.46})):paint
+ let a=sets.get(m)||[];sets.set(m,a)
  let g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()
+ if(combine){
+ const count=g.attributes.position.count, rgb=new Float32Array(count*3)
+ for(let i=0;i<count;i++)paint.color.toArray(rgb,3*i)
+ g.setAttribute('color',new T.BufferAttribute(rgb,3))
+ }
  a.push(g.applyMatrix4(inv.clone().multiply(o.matrixWorld)))
  })
  root.clear()

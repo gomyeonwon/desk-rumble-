@@ -1,0 +1,49 @@
+import {chromium} from 'playwright'
+import assert from 'node:assert/strict'
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium',args:['--enable-unsafe-swiftshader']})
+try{
+const page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true})
+const errors=[]
+page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
+page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
+const base=process.argv[2]||'http://127.0.0.1:8100/dist/'
+await page.goto(base+'?qa')
+await page.waitForFunction(()=>window.qa&&qa.info.render.frame>0)
+const tap=s=>page.locator(s).tap()
+await page.screenshot({path:'title.jpg'})
+await tap('#colors button:nth-child(2)')
+await tap('#start')
+await page.waitForFunction(()=>qa.match.time>0)
+console.log(await page.evaluate(()=>[qa.info.memory,qa.info.render]))
+await page.screenshot({path:'match.jpg'})
+const session=await page.context().newCDPSession(page)
+const touch=(type,...touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
+const joy={x:131,y:311,id:1},action={x:758,y:322,id:2}
+await page.evaluate(()=>{qa.match.players[0].stun=0;qa.match.players[0].cd=0})
+await touch('touchStart',joy)
+await touch('touchStart',joy,action)
+console.log('input',await page.evaluate(()=>[qa.joy,qa.match.players[0].cd]))
+assert(await page.evaluate(()=>qa.joy.x>.6&&qa.match.players[0].cd>0))
+await touch('touchEnd')
+await page.waitForFunction(()=>qa.joy.x===0)
+await tap('#pause')
+await tap('#ok')
+await page.evaluate(()=>{for(const p of qa.match.players.slice(1))p.hp=0})
+await page.waitForSelector('#modal:not([hidden])')
+assert.equal(await page.locator('#title').textContent(),'VICTORY')
+await tap('#ok')
+await page.waitForFunction(()=>qa.match.live.length===6)
+let memory=[]
+for(let i=0;i<6;i++){
+ await page.evaluate(()=>qa.launch())
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())))
+ memory.push(await page.evaluate(()=>qa.info.memory.geometries))
+}
+console.log('restart geometries',memory)
+assert(Math.max(...memory)-Math.min(...memory)<5)
+await page.evaluate(()=>qa.launch(false))
+await page.setViewportSize({width:390,height:844})
+await page.screenshot({path:'portrait.jpg'})
+assert.deepEqual(errors,[])
+console.log('passed')
+}finally{await browser.close()}

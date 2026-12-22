@@ -19,8 +19,8 @@ function place(k,x,y,z,angle,s=1){
 place('mug',2.1,1.1,-2.3,-.55,2)
 place('pencil',-1,.16,1.02,-.42,1.65)
 place('eraser',1.38,.22,.62,.48,1.26)
-place('ball',-1.7,.5,-.82,0,1.5)
-place('book',-3,.46,-2,.21,1.9)
+place('ball',-1.37,.29,-.36,0,.9)
+place('book',-3.1,.33,-2.67,-.24,1.39)
 place('pencil',1.66,.14,-.68,1.2,1.4)
 let hero
 function discard(root){
@@ -68,9 +68,9 @@ export function draw(m,skin,time,delta){
  const tall=cam.aspect<1
  hero.head.rotation.y=.06*Math.sin(time*1.3)
  hero.head.position.y=.855+.014*Math.cos(time*2.8)
- cam.position.set(.52,1.58,tall?5.05:3.53)
+ cam.position.set(.52,1.58,tall?5.4:3.53)
  cam.lookAt(0,.9,0)
- cam.setViewOffset(innerWidth,innerHeight,tall?-.12*innerWidth:-.201*innerWidth,tall?.147*innerHeight:0,innerWidth,innerHeight)
+ cam.setViewOffset(innerWidth,innerHeight,tall?-.12*innerWidth:-.201*innerWidth,tall?.194*innerHeight:0,innerWidth,innerHeight)
  }else{
  const me=m.players[0],live=m.live
  for(let [p,a] of views)if(!m.all.includes(p)){discard(a.root);views.delete(p)}
@@ -101,12 +101,12 @@ export function draw(m,skin,time,delta){
  ring.visible=!me.dead;ring.position.set(me.x,.024,me.z)
  limit.visible=m.time>45;limit.scale.setScalar(m.radius/.61);limit.position.y=.026
  for(let o of dust)if(o.visible){o.position.addScaledVector(o.vel,delta);o.vel.y-=delta*24;o.rotation.x+=delta*12;if(o.position.y<0)o.visible=false}
- const target=me.dead?live[0]||me:me
+ const target=me
  const span=Math.max(0,...live.map(q=>Math.hypot(q.x-target.x,q.z-target.z)))
  const closeness=Math.min(1,Math.max(0,1-span/11))
  focus.lerp(new T.Vector3(target.x*(.13+closeness*.45),.21,target.z*(.14+closeness*.36)),1-Math.exp(-delta*4))
- zoom+=(1-closeness*.34-zoom)*(1-Math.exp(-delta*2))
- const far=Math.max(15.3,24.6/Math.max(cam.aspect,.88))*zoom
+ zoom+=(1-closeness*.24-zoom)*(1-Math.exp(-delta*2))
+ const far=Math.max(15.6,26/Math.max(cam.aspect,.6))*zoom
  cam.position.set(focus.x+shake*(Math.random()-.5),far*.76,focus.z+far*.65)
  cam.lookAt(focus)
  shake*=.79
