@@ -55,3 +55,5 @@ article button{margin:1vh auto}article .cta{justify-content:center}#back{padding
 #home{background:linear-gradient(0deg,#0b1018 0%,#0b1018e8 33%,transparent 60%,#0b10184a)}
 main{bottom:10%;top:auto;transform:none}h1{font-size:min(12vh,19vw)}p{margin:1.5vh 0}#colors{margin:2.5vh 0}main .cta{width:85vw}#grab{bottom:22vh}#clock{top:12vh}
 }
+#feed{position:absolute;left:var(--edge);top:calc(5vh + var(--btn));font:bold 13px Space,Arial;padding:5px 10px;background:#111a25d9;border-left:4px solid}
+.wait{opacity:.6}

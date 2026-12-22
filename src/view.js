@@ -47,6 +47,12 @@ addEventListener('resize',()=>resize());resize()
 const views=new Map(),ring=new T.Mesh(new T.RingGeometry(.56,.615,48),new T.MeshBasicMaterial({color:0xe5ff66,side:T.DoubleSide}))
 ring.rotation.x=-Math.PI/2;stage.add(ring)
 const limit=ring.clone();limit.material=new T.MeshBasicMaterial({color:0xff5421,side:T.DoubleSide});stage.add(limit)
+const warning=ring.clone()
+warning.material=new T.MeshBasicMaterial({color:0xff3c0b,transparent:true,opacity:.9})
+stage.add(warning)
+const arcGeo=new T.RingGeometry(.89,1.02,24,1,-2.64,2.14)
+const arcMat=new T.MeshBasicMaterial({color:0xfff5bb,transparent:true,opacity:.78,side:T.DoubleSide})
+const arcs=Array.from({length:6},()=>{let a=new T.Mesh(arcGeo,arcMat);stage.add(a);return a})
 const dust=[],chip=new T.BoxGeometry(.087,.087,.087),gold=new T.MeshBasicMaterial({color:'#ffe268'})
 for(let i=0;i<32;i++){const o=new T.Mesh(chip,gold);o.visible=false;stage.add(o);dust.push(o)}
 let shake=0,focus=new T.Vector3(),zoom=1
@@ -73,6 +79,20 @@ export function draw(m,skin,time,delta){
  cam.setViewOffset(innerWidth,innerHeight,tall?-.12*innerWidth:-.201*innerWidth,tall?.194*innerHeight:0,innerWidth,innerHeight)
  }else{
  const me=m.players[0],live=m.live
+ const drop=m.all.find(q=>!q.toy&&!q.owner&&q.at.y>2.7&&q.v.y<0)
+ warning.visible=!!drop
+ if(drop){
+ const fall=(drop.v.y+Math.sqrt(drop.v.y**2+42*drop.at.y))/21
+ warning.scale.setScalar(1.6+.25*Math.sin(time*24))
+ warning.position.set(drop.x+drop.v.x*fall,.045,drop.z+drop.v.z*fall)
+ }
+ for(const p of m.players){
+ const arc=arcs[p.id];arc.visible=p.swing>0&&!p.dead&&!p.owner
+ if(!arc.visible)continue
+ arc.position.set(p.x,p.at.y+.24,p.z)
+ arc.rotation.set(-Math.PI/2,0,Math.atan2(p.dx,p.dz)+(.12-p.swing)*4,'YXZ')
+ arc.scale.setScalar((p.hold?1.9:1.18)*(.77+.25*Math.sin(p.swing*13)))
+ }
  for(let [p,a] of views)if(!m.all.includes(p)){discard(a.root);views.delete(p)}
  for(let p of m.all){
  let a=views.get(p)
@@ -93,6 +113,13 @@ export function draw(m,skin,time,delta){
  const run=Math.min(1,Math.hypot(p.v.x,p.v.z)*.32)
  for(let i=0;i<2;i++){
  const s=i?1:-1,step=s*Math.sin(p.stride)*run
+ if(p.joints){
+ const inv=o.quaternion.clone().invert()
+ a.arms[i].quaternion.copy(inv).multiply(p.joints[i].bodyB.quaternion)
+ a.legs[i].quaternion.copy(inv).multiply(p.joints[i+2].bodyB.quaternion)
+ continue
+ }
+ a.arms[i].rotation.set(0,0,0);a.legs[i].rotation.set(0,0,0)
  a.legs[i].rotation.x=p.stun>0?Math.sin(time*22+i)*1.24:step*.66
  a.arms[i].rotation.x=p.stun>0?-2+Math.sin(time*18+i):p.hold?-2.54:p.swing>0?-1.74:-.23-step*.57
  a.arms[i].rotation.z=s*(p.swing>0?.8:.22)

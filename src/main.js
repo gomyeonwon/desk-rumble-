@@ -2,7 +2,7 @@ import {Match,dt,names} from './sim.js'
 import {colors} from './art.js'
 import {draw,select,clear,impact,info,resize} from './view.js'
 const $=id=>document.getElementById(id)
-let m,skin=0,ctx,sound=true,frozen=false,acc=0,previous=0,lead=0,stick=null,joy={x:0,z:0},keys=new Set(),slow=0
+let lastOut=-10, m,skin=0,ctx,sound=true,frozen=false,acc=0,previous=0,lead=0,stick=null,joy={x:0,z:0},keys=new Set(),slow=0
 function beep(f,t=.12,type='sine'){
  if(!ctx||!sound)return
  const o=ctx.createOscillator(),g=ctx.createGain(),n=ctx.currentTime
@@ -30,7 +30,7 @@ function launch(play=true){
  resetInput();clear();unlock();frozen=false;acc=0
  $('modal').hidden=true;$('home').hidden=play;$('play').hidden=$('pause').hidden=!play
  m=play?new Match():null
- lead=1.25;beep(600)
+ lastOut=-10;lead=1.25;beep(600)
  if(m)hud()
 }
 function modal(label,title,body,action,fn){
@@ -77,6 +77,11 @@ addEventListener('blur',()=>{resetInput();if(m)pause()})
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&m)pause()})
 function effects(){
  for(let [kind,p] of m.events){
+ if(kind==='out'){
+ lastOut=m.time
+ $('feed').textContent=p.id?names[p.id]+'  OUT':'탈락 · 가까이 가서 매달리기'
+ $('feed').style.borderColor=colors[(p.id+skin)%6]
+ }
  if(kind==='hit'||kind==='out'){impact(p);if(!p.id&&sound)navigator.vibrate?.(26)}
  beep(({hit:125,out:370,swing:210,throw:520,grab:820})[kind],kind==='out'?.45:.104,kind==='hit'?'triangle':'sine')
  }
@@ -85,9 +90,14 @@ function effects(){
 function hud(){
  const p=m.players[0]
  $('left').textContent=m.live.length+'/6'
- $('status').textContent=p.dead?'GHOST':'YOU'
+ $('feed').hidden=m.time-lastOut>2
+ $('status').textContent=p.dead?'GHOST':p.owner?'잡혔다!':'YOU'
+ $('you').textContent=p.dead?'GHOST':'YOU'
+ $('hit').classList.toggle('wait',p.cd>0||p.stun>0||!!p.owner)
+ $('grab').classList.toggle('wait',p.cd>0||(!p.dead&&p.stun>0)||!!p.owner)
  $('hp').style.width=(p.dead?Math.max(0,1-p.cd/6)*100:Math.max(0,p.hp))+'%'
- $('clock').textContent='0'+Math.floor((75-m.time)/60)+':'+String(Math.floor((75-m.time)%60)).padStart(2,'0')
+ const remaining=Math.max(0,Math.ceil(75-m.time))
+ $('clock').textContent='0'+Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0')
  $('hit').hidden=p.dead
  $('hit').textContent=p.hold?p.hold.toy?'던지기':'휘두르기':'밀기'
  $('grab').textContent=p.dead?p.cd>0?Math.ceil(p.cd)+'s':'매달리기':p.hold?'던지기':'잡기'

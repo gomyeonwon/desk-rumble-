@@ -1,4 +1,4 @@
-import {World,Body,Vec3,Box,Sphere,Material,ContactMaterial} from 'cannon-es'
+import {PointToPointConstraint,World,Body,Vec3,Box,Sphere,Material,ContactMaterial} from 'cannon-es'
 export const dt=1/60, X=7,Z=4.25
 export const names=['YOU','BOLT','DASH','HEX','TANK','GLITCH']
 // half extents, mass, friction, bounce
@@ -11,7 +11,7 @@ export class Match{
  this.bot=bot;this.world=new World({gravity:new Vec3(0,-21,0),allowSleep:true})
  this.time=0;this.next=4;this.events=[];this.all=[];this.players=[]
  this.floor=new Body({material:new Material(),shape:new Box(new Vec3(X,.35,Z)),position:new Vec3(0,-.35,0)})
- this.world.addBody(this.floor)
+ this.floor.collisionFilterGroup=2;this.world.addBody(this.floor)
  for(let i=0;i<6;i++){
  let a=i*Math.PI/3
  this.players.push(this.add('toy',5*Math.sin(a),.55,2.65*Math.cos(a),i))
@@ -43,17 +43,42 @@ export class Match{
  release(p,power=0){
  const q=p.hold;if(!q)return
  p.hold=q.owner=null;q.body.collisionResponse=true;q.body.wakeUp()
- q.v.set(p.dx*power, power?2.6:0,p.dz*power)
+ q.v.set(p.dx*power, power?(q.toy?2.6:-1.2):0,p.dz*power)
  q.body.angularVelocity.set(p.dz*7,3,-p.dx*7)
  q.source=p;q.safe=.38
  if(q.toy)this.hit(q,p.dx,p.dz,power,power?14:0)
  if(power)this.events.push(['throw',p])
  }
+ // Add lightweight pendulums only during knockdowns. They collide with the
+ // table, while the torso resolves fighter and projectile impacts.
+ ragdoll(p,on){
+ if(on===!!p.joints)return
+ if(!on){
+ for(let joint of p.joints){
+ this.world.removeConstraint(joint)
+ this.world.removeBody(joint.bodyB)
+ }
+ p.joints=null;return
+ }
+ p.joints=[]
+ for(const arms of [true,false])for(const side of [-1,1]){
+ let pivot=new Vec3(side*(arms?.345:.154),arms?.377:0,0)
+ let end=new Vec3(0,arms?.39:.244,0)
+ const limb=new Body({mass:.045,shape:new Sphere(.104),collisionFilterMask:2,angularDamping:.74})
+ p.body.pointToWorldFrame(pivot.vsub(end),limb.position)
+ limb.velocity.copy(p.v);limb.velocity.y+=side*2
+ limb.quaternion.copy(p.body.quaternion)
+ this.world.addBody(limb)
+ const joint=new PointToPointConstraint(p.body,pivot,limb,end,14)
+ p.joints.push(joint);this.world.addConstraint(joint)
+ }
+ }
  hit(q,x,z,k,damage){
  if(q.dead||q.owner)return
  this.release(q)
  let l=Math.hypot(x,z)||1
- q.hp-=damage;q.stun=.27+k*.028;q.immune=.32
+ k*=Math.min(1.15,.66+this.time*.017)
+ q.hp-=damage;q.stun=.22+k*.028;q.immune=.32
  q.body.fixedRotation=false;q.body.updateMassProperties()
  q.v.set(x/l*k,Math.min(4,k*.38),z/l*k)
  q.body.angularVelocity.set(z/l*10,4,-x/l*10)
@@ -65,10 +90,17 @@ export class Match{
  return
  }
  if(p.stun>0||p.owner||p.cd>0)return
- if(p.hold)return this.release(p,10/Math.sqrt(p.hold.body.mass+.25))
+ if(p.hold){
+ if(!p.hold.toy){
+ const aim=nearest(p,this.live.filter(q=>q!==p&&!q.owner&&dist(p,q)<6&&
+ ((q.x-p.x)*p.dx+(q.z-p.z)*p.dz)>.68*dist(p,q)))
+ if(aim)this.face(p,aim.x-p.x,aim.z-p.z)
+ }
+ return this.release(p,10/Math.sqrt(p.hold.body.mass+.25))
+ }
  const q=target||nearest(p,this.all.filter(q=>q!==p&&!q.dead&&!q.owner&&!q.hold&&q.body.mass<=2&&Math.abs(q.at.y-p.at.y)<1.3))
  if(!q||q===p||q.dead||q.owner||q.hold||dist(p,q)>1.54||q.body.mass>2||Math.abs(q.at.y-p.at.y)>1.3)return
- p.hold=q;q.owner=p;p.grip=q.toy?1.35:7;q.body.collisionResponse=false;q.body.wakeUp()
+ if(q.toy)this.ragdoll(q,false);p.hold=q;q.owner=p;p.grip=q.toy?1.35:7;q.body.collisionResponse=false;q.body.wakeUp()
  this.events.push(['grab',p])
  }
  strike(p){
@@ -95,8 +127,8 @@ export class Match{
  if(!q)q=p.hold||this.live.find(q=>q!==p)
  if(!q)return
  let d=dist(p,q),x=q.x-p.x,z=q.z-p.z
- if(p.id===2&&d<3&&d>1.4&&this.time<40){x=-x;z=-z}
- if(p.id===5){x+=rand(-1.6,1.6);z+=rand(-1.6,1.6)}
+ if(p.id===2&&d<2.6&&d>1.4&&this.time<40){x=-x;z=-z}
+ if(p.id===5&&d>1.8){x+=rand(-1.4,1.4);z+=rand(-1.4,1.4)}
  if(!p.hold&&d>1.65&&(p.id===3||Math.random()<.16)){
  let t=nearest(p,this.all.filter(t=>!t.toy&&!t.dead&&!t.owner&&t.body.mass<=2&&t.at.y<1.4&&dist(p,t)<4))
  if(t){x=t.x-p.x;z=t.z-p.z;if(dist(p,t)<1.4)this.grab(p,t)}
@@ -106,8 +138,8 @@ export class Match{
  this.face(p,x,z)
  if(p.grip<.88)this.strike(p)
  }else if(p.hold&&d>2&&d<5&&Math.random()<.42){this.face(p,x,z);this.grab(p)}
- else if(d<(p.hold?2.1:1.46)&&Math.random()<(p.id===1?.91:.61)){
- if(!p.hold&&Math.random()<(p.id===4?.66:.22))this.grab(p,q)
+ else if(d<(p.hold?2.1:1.46)&&Math.random()<(p.id===1?.76:.61)){
+ if(!p.hold&&Math.random()<(p.id===4?.53:.18))this.grab(p,q)
  else this.strike(p)
  }
  if(Math.abs(p.x)>X-1||Math.abs(p.z)>Z-.85||this.time>50&&Math.hypot(p.x,p.z)>this.radius-.7){x=-p.x;z=-p.z}
@@ -138,9 +170,9 @@ export class Match{
  if(p.owner)continue
  if(this.time>45&&Math.hypot(p.x,p.z)>this.radius)p.hp-=dt*32
  if(p.at.y<-.6||p.hp<=0){
- this.release(p);p.dead=true;p.link=null;p.rank=this.live.length+1;this.world.removeBody(p.body);this.events.push(['out',p]);continue
+ this.ragdoll(p,false);this.release(p);p.dead=true;p.link=null;p.rank=this.live.length+1;this.world.removeBody(p.body);this.events.push(['out',p]);continue
  }
- if((p.stun-=dt)>0)continue
+ p.stun-=dt;this.ragdoll(p,p.stun>0);if(p.stun>0)continue
  if(!p.body.fixedRotation){
  p.body.fixedRotation=true;p.body.updateMassProperties();p.body.angularVelocity.setZero();p.body.quaternion.set(0,0,0,1)
  }
@@ -152,12 +184,20 @@ export class Match{
  p.v.x+=(p.ax*speed-p.v.x)*drag;p.v.z+=(p.az*speed-p.v.z)*drag
  p.stride+=Math.hypot(p.v.x,p.v.z)*dt*4
  if(p.hold){
- let q=p.hold;q.at.set(p.x+p.dx*.52,p.at.y+1.18+q.h,p.z+p.dz*.52);q.v.setZero()
+ let q=p.hold
+ const reach=p.swing>0?1.14:.52
+ q.at.set(p.x+p.dx*reach,p.at.y+(p.swing>0?.36:1.18)+q.h,p.z+p.dz*reach);q.v.setZero()
+ if(!q.toy){q.body.angularVelocity.setZero();q.body.quaternion.setFromEuler(.1,Math.atan2(p.dx,p.dz)+p.swing*9,.18)}
+ else q.body.angularVelocity.set(1,3,1)
  if((p.grip-=dt)<0)this.release(p,4)
  }
  }
  this.all=this.all.filter(p=>p.toy||!p.dead)
  this.world.step(dt)
- if(this.live.length<=1||this.time>=75){this.done=true;this.winner=this.live.sort((a,b)=>b.hp-a.hp)[0]}
+ if(this.live.length<=1||this.time>=75){
+ this.done=true
+ const finalists=this.live.sort((a,b)=>b.hp-a.hp)
+ finalists.forEach((p,i)=>p.rank=i+1);this.winner=finalists[0]
+ }
  }
 }
