@@ -10,7 +10,7 @@ export class Lucky {
     const t = m.time;
     if (t >= this.next && this.next < 45) {
       this.next += 15;
-      if (!this.orb && !this.spin && Math.random() < 0.55) {
+      if (!this.orb && !this.spin) {
         this.orb = m.add(
           "lucky",
           (Math.random() - 0.5) * 5,
@@ -65,7 +65,7 @@ export class Lucky {
       const x = q.x - p.x,
         z = q.z - p.z,
         d = Math.hypot(x, z);
-      const force = 16 - 1.25 * d;
+      const force = 20 - 1.25 * d;
       if (q.toy) m.hit(q, x || 0.01, z, force, 42, undefined, p);
       else {
         q.body.wakeUp();

@@ -35,7 +35,7 @@ try {
     m.command(true);
     run(140);
     assert(orb.owner === p && !m.lucky.spin);
-    Math.random = () => (win ? 0.5 : 0.8);
+    Math.random = () => (win ? 0.5999 : 0.6);
     run(6);
     assert(m.lucky.spin && !m.lucky.orb && !orb.body.world && !p.hold);
     run(37);
@@ -53,13 +53,29 @@ try {
   }
   const m = new Match();
   Math.random = () => 0.95;
-  m.time = 9;
+  for (const t of [9, 24, 39]) {
+    m.time = t;
+    m.lucky.update(m);
+    assert.equal(m.lucky.orb?.born, t);
+    m.world.removeBody(m.lucky.orb.body);
+    m.lucky.orb = null;
+  }
+  m.time = 54;
   m.lucky.update(m);
-  assert(!m.lucky.orb);
-  Math.random = () => 0.35;
+  assert.equal(m.lucky.orb, null);
+  const busy = new Match();
+  busy.time = 9;
+  busy.lucky.update(busy);
+  const first = busy.lucky.orb;
+  busy.time = 24;
+  busy.lucky.update(busy);
+  assert.equal(busy.lucky.orb, first);
+  const [caster, victim] = m.players;
+  caster.at.set(0, 0.37, 0);
+  victim.at.set(2, 0.37, 0);
   m.time = 24;
-  m.lucky.update(m);
-  assert(m.lucky.orb);
+  m.lucky.blast(m, { caster });
+  assert(Math.abs(victim.v.x - (20 - 1.25 * 2) * (0.38 + 24 * 0.011)) < 1e-6);
   m.lucky.spin = { caster: m.players[1], start: 24, locked: 1, win: true };
   m.players[1].dead = true;
   m.lucky.update(m);
