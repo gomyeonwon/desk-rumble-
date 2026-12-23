@@ -90,6 +90,148 @@ try {
       await shot(n === 2 ? "pair" : "six");
   }
   for (const memory of memories) assert.deepEqual(memory, memories[0]);
+  await p.setViewportSize({ width: 640, height: 360 });
+  await p.selectOption("#terrain", "bridge");
+  await p.waitForFunction(
+    () => lab.sim.map.id === "bridge" && lab.sim.time > 0.15,
+  );
+  // Manual stepping only in QA, so captures use identical inputs and ticks.
+  await p.evaluate(() => {
+    lab.manual = true;
+  });
+  const reset = () => p.locator("#reset").tap();
+  const advance = (n, x = 0, z = 0, ox = 0, oz = 0) =>
+    p.evaluate(
+      ([n, x, z, ox, oz]) => {
+        for (let i = 0; i < n; i++) lab.sim.tick({ x, z }, [{ x: ox, z: oz }]);
+        lab.draw(0.12);
+      },
+      [n, x, z, ox, oz],
+    );
+  const center = async (sel, id) => {
+    const b = await p.locator(sel).boundingBox();
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2, id };
+  };
+  const j = await center("#joy", 1),
+    h = await center("#hold", 2);
+  j.x += 40;
+  const prepare = async () => {
+    await reset();
+    await advance(35, 1, 0, -1);
+    await touch("touchStart", j);
+    await touch("touchStart", j, h);
+    assert(
+      await p.evaluate(
+        () => lab.inputs.moving && lab.inputs.held && !!lab.sim.rigs[0].load,
+      ),
+    );
+  };
+  await prepare();
+  await touch("touchEnd", h);
+  assert(
+    await p.evaluate(
+      () =>
+        lab.inputs.moving &&
+        !lab.inputs.held &&
+        lab.sim.rigs[0].base.velocity.x < 1,
+    ),
+  );
+  await touch("touchEnd", j);
+  await prepare();
+  await advance(0);
+  await shot("approach");
+  await touch("touchMove", { ...j, x: j.x - 80 }, h);
+  await advance(15, -1);
+  await shot("turn");
+  await advance(25, -1);
+  await shot("drag");
+  await touch("touchEnd", h);
+  assert(
+    await p.evaluate(
+      () => !lab.sim.rigs[0].load && lab.sim.rigs[1].base.velocity.x < -3,
+    ),
+  );
+  await touch("touchEnd", j);
+  await advance(11);
+  await shot("release");
+  await prepare();
+  await touch("touchCancel");
+  assert(
+    await p.evaluate(
+      () => !lab.inputs.moving && !lab.inputs.held && !lab.sim.rigs[0].load,
+    ),
+  );
+  await prepare();
+  await p.evaluate(() => {
+    Object.defineProperty(document, "hidden", {
+      value: true,
+      configurable: true,
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+    lab.manual = false;
+  });
+  const frozen = await p.evaluate(() => lab.sim.time);
+  await p.waitForTimeout(260);
+  assert.equal(await p.evaluate(() => lab.sim.time), frozen);
+  assert(
+    await p.evaluate(
+      () => !lab.inputs.moving && !lab.inputs.held && !lab.sim.rigs[0].load,
+    ),
+  );
+  await touch("touchCancel");
+  await p.evaluate(() => {
+    delete document.hidden;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await p.waitForFunction((t) => lab.sim.time > t, frozen);
+  await p.evaluate(() => (lab.manual = true));
+  await reset();
+  await advance(59, 0, 1);
+  assert(await p.evaluate(() => !!lab.sim.rigs[0].anchor));
+  await shot("hanging");
+  await p.locator("#jump").tap();
+  await advance(74);
+  assert(
+    await p.evaluate(() => lab.sim.rigs[0].grounded && !lab.sim.rigs[0].anchor),
+  );
+  await shot("back");
+  await p.locator('[data-count="6"]').tap();
+  await advance(10);
+  await shot("bridge-six");
+  for (const id of [
+    "bridge",
+    "hill",
+    "ridge",
+    "cut",
+    "pass",
+    "step",
+    "round",
+    "desk",
+  ]) {
+    await p.selectOption("#terrain", id);
+    await advance(10);
+    assert(
+      await p.evaluate(() => {
+        const v = lab.visuals[0].base.position.clone();
+        const fits = (x, y, z) => {
+          v.set(x, y, z).project(lab.camera);
+          return Math.abs(v.x) < 1 && Math.abs(v.y) < 1;
+        };
+        return (
+          lab.sim.map.rim.every(([x, z]) =>
+            fits(x, lab.sim.map.height(x, z), z),
+          ) &&
+          lab.sim.rigs.every((r) =>
+            r.parts.every(({ position: a }) => fits(a.x, a.y, a.z)),
+          )
+        );
+      }),
+      id,
+    );
+  }
+  console.log(
+    "640x360 simultaneous shove, carry, throw, cancel, visibility, climb, 6-rig framing OK",
+  );
   assert.deepEqual(errors, []);
 } finally {
   server.close();

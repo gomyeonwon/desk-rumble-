@@ -1,3 +1,4 @@
+import { modes } from "./terrain.js";
 import * as T from "three";
 import { desk, prop, group } from "../src/art.js";
 import { Lab, step } from "./world.js";
@@ -15,7 +16,48 @@ scene.add(sun, new T.HemisphereLight(0xeaf5ff, 0xe6b396, 1.75));
 const rim = new T.DirectionalLight(0xc0ebff, 2.3);
 rim.position.set(3, 3, -5);
 scene.add(rim);
-desk(scene);
+const table = group(scene);
+desk(table);
+const stages = new Map();
+function showTerrain(map) {
+  table.visible = mug.visible = !sim.trial;
+  for (const o of stages.values()) o.visible = false;
+  if (!sim.trial) return;
+  if (!stages.has(map.id)) {
+    const stage = group(scene);
+    stages.set(map.id, stage);
+    const geometry = new T.BufferGeometry();
+    geometry.setAttribute(
+      "position",
+      new T.Float32BufferAttribute(
+        map.vertices.flatMap((v) => v.toArray()),
+        3,
+      ),
+    );
+    geometry.setIndex(
+      map.faces.flatMap((f) =>
+        f.slice(2).flatMap((k, i) => [f[0], f[i + 1], k]),
+      ),
+    );
+    geometry.computeVertexNormals();
+    mesh(stage, geometry, 0x468584).material.flatShading = true;
+    const edge = new T.LineLoop(
+      new T.BufferGeometry().setFromPoints(
+        map.vertices.slice(0, map.rim.length),
+      ),
+      new T.LineBasicMaterial({ color: 0xffdb8a }),
+    );
+    edge.position.y = 0.01;
+    stage.add(edge);
+    for (const [x, z, w, d, h] of map.blocks)
+      mesh(stage, new T.BoxGeometry(w * 2, h, d * 2), 0xd78c54).position.set(
+        x,
+        h / 2,
+        z,
+      );
+  }
+  stages.get(map.id).visible = true;
+}
 const mug = prop(scene, "mug");
 const ink = 0x222d3b;
 function mesh(parent, geo, color, y = 0, z = 0) {
@@ -50,8 +92,9 @@ function shadow(size) {
 }
 function shade(o, b) {
   const { x, y, z } = b.position;
-  o.visible = Math.abs(x) < 7 && Math.abs(z) < 4.25 && y > 0;
-  o.position.set(x, 0.012, z);
+  o.visible = sim.map.boundary(b.position).inside && y > 0;
+  o.position.set(x, sim.map.height(x, z) + 0.012, z);
+  o.rotation.y = Math.atan(sim.map.slope(x));
   o.material.opacity = Math.min(0.86, 0.48 / Math.max(0.1, y));
 }
 const mugShadow = shadow(1.75);
@@ -62,7 +105,8 @@ function makeRig(color) {
     chest = group(scene);
   mesh(base, new T.SphereGeometry(0.34, 20, 14), ink);
   mesh(base, new T.CylinderGeometry(0.345, 0.345, 0.07, 20), color);
-  mesh(chest, new T.CapsuleGeometry(0.315, 0.29, 6, 20), color);
+  for (const y of [-0.145, 0.145])
+    mesh(chest, new T.SphereGeometry(0.315, 20, 14), color, y);
   mesh(chest, new T.CylinderGeometry(0.32, 0.32, 0.14, 20), ink, 0.04);
   mesh(chest, new T.BoxGeometry(0.18, 0.067, 0.04), 0xfffbe1, 0.04, 0.31);
   const handle = mesh(scene, new T.CylinderGeometry(0.048, 0.048, 1, 8), ink);
@@ -98,8 +142,25 @@ function clearInput() {
   releaseStick();
   hold = null;
   me?.drop();
+  if (me) me.jumpBuffer = 0;
 }
-let count = 1;
+let count = 1,
+  distance = 0,
+  pressedAt,
+  consumed = false;
+for (const [id, label] of Object.entries(modes))
+  $("terrain").add(new Option(label, id));
+$("terrain").onchange = () => {
+  if ($("terrain").value === "bridge") count = 2;
+  start();
+};
+function press(id) {
+  hold = id;
+  pressedAt = sim.time;
+  consumed = false;
+  me.grab();
+  consumed = !!me.load;
+}
 const colors = [0xffbe16, 0x38b7ff, 0xf5664d, 0xa88cff, 0x76db7e, 0xf3eee8];
 for (const n of [1, 2, 6]) {
   const button = document.createElement("button");
@@ -113,7 +174,13 @@ for (const n of [1, 2, 6]) {
 }
 function start() {
   clearInput();
-  sim = new Lab(count);
+  sim = new Lab(count, $("terrain").value);
+  showTerrain(sim.map);
+  $("bump").hidden = sim.trial;
+  distance = 0;
+  document.querySelector("footer").textContent = sim.trial
+    ? "WASD 이동　 SPACE 짧게 밀기 · 길게 잡고 떼면 던지기　 J 점프 / 복귀"
+    : "WASD 이동　 SPACE 잡기 · 떼면 던지기　 J 점프　 R 초기화";
   me = sim.rigs[0];
   elapsed = 0;
   while (visuals.length < count) visuals.push(makeRig(colors[visuals.length]));
@@ -125,7 +192,7 @@ function start() {
     button.classList.toggle("selected", on);
     button.setAttribute("aria-pressed", on);
   }
-  focus.set(-0.5, 0.34, 0);
+  focus.set(0, 0.4 + sim.map.height(0, 0), 0);
 }
 function resize() {
   renderer.setPixelRatio(
@@ -166,14 +233,13 @@ $("joy").onpointercancel =
     };
 $("hold").onpointerdown = (e) => {
   if (hold !== null) return;
-  hold = e.pointerId;
+  press(e.pointerId);
   e.currentTarget.setPointerCapture(hold);
-  me.grab();
 };
 function letGo(id, throwing) {
   if (id !== hold) return;
   hold = null;
-  me.drop(throwing);
+  me.drop(throwing, sim.trial && sim.time - pressedAt < 0.32);
 }
 $("hold").onpointerup = (e) => letGo(e.pointerId, true);
 $("hold").onlostpointercapture = $("hold").onpointercancel = (e) =>
@@ -193,8 +259,7 @@ addEventListener("keydown", (e) => {
   if (e.code === "Space") {
     e.preventDefault();
     if (hold === null) {
-      hold = "Space";
-      me.grab();
+      press("Space");
     }
   }
 });
@@ -214,11 +279,17 @@ function draw(delta) {
   shade(mugShadow, sim.mug);
   sim.rigs.forEach((r, i) => {
     const v = visuals[i];
+    if (r.out) {
+      for (const o of Object.values(v)) o.visible = false;
+      return;
+    }
     sync(v.base, r.base);
     sync(v.chest, r.chest);
     shade(v.shade, r.base);
     v.ring.visible = v.shade.visible && i === 0;
-    v.ring.position.set(r.base.position.x, 0.02, r.base.position.z);
+    v.ring.position.copy(v.shade.position);
+    v.ring.position.y += 0.01;
+    v.ring.rotation.copy(v.shade.rotation);
     v.handle.visible = !!r.load;
     if (r.load) {
       const a = v.chest.position,
@@ -229,41 +300,88 @@ function draw(delta) {
     }
   });
   const b = me.base;
-  const track = count === 6 ? 0.48 : 0.8;
-  if (me.active)
-    focus.lerp(
-      new T.Vector3(b.position.x * track + 0.38, 0.32, b.position.z * track),
-      1 - Math.exp(-delta * 6),
+  // Fixed pitch and center. Fit the near corners even on a narrow viewport.
+  function fit(x, y, z) {
+    const depth = 0.65 * (y - focus.y) + 0.76 * z;
+    const vertical = 0.76 * (y - focus.y) - 0.65 * z;
+    return (
+      depth + Math.max(Math.abs(x) / camera.aspect, Math.abs(vertical)) / 0.3
     );
-  const far = Math.max(
-    count === 6 ? 11.2 : count === 2 ? 9.3 : 7.9,
-    (count === 6 ? 14 : 9) / camera.aspect,
+  }
+  const map = sim.map;
+  const minimum = Math.max(
+    ...map.rim.map(([x, z]) => fit(x, map.height(x, z), z)),
   );
-  camera.position.set(focus.x, far * 0.65, focus.z + far * 0.76);
+  let minX = Infinity,
+    maxX = -Infinity,
+    minZ = Infinity,
+    maxZ = -Infinity,
+    required = minimum;
+  for (const r of sim.rigs) {
+    if (
+      !r.active ||
+      (!r.anchor &&
+        !map.boundary(r.base.position).inside &&
+        r.base.velocity.y < 0)
+    )
+      continue;
+    for (const part of r.parts) {
+      const { x, y, z } = part.position;
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      minZ = Math.min(minZ, z);
+      maxZ = Math.max(maxZ, z);
+      required = Math.max(
+        required,
+        fit(Math.abs(x) + 0.45, y + 0.5, z),
+        fit(x, y - 0.4, z),
+      );
+    }
+  }
+  const spread = Math.max(0, maxX - minX, maxZ - minZ) * 0.5;
+  const target = Math.max(
+    required,
+    minimum * (1 + Math.min(0.22, spread * 0.05)),
+  );
+  distance = distance
+    ? T.MathUtils.lerp(distance, target, 1 - Math.exp(-delta * 4))
+    : target;
+  distance = Math.max(distance, required * 0.91);
+  camera.position.set(0, focus.y + distance * 0.65, distance * 0.76);
   camera.lookAt(focus);
   renderer.render(scene, camera);
-  $("state").textContent = !me.active
-    ? "낙하"
-    : me.state === "down"
-      ? "넘어짐"
-      : me.state === "rising"
-        ? "기상 중"
-        : !me.grounded
-          ? "공중"
-          : me.load
-            ? "잡는 중"
-            : "균형";
+  $("state").textContent = me.anchor
+    ? "매달림"
+    : !me.active
+      ? "낙하"
+      : me.state === "down"
+        ? "넘어짐"
+        : me.state === "rising"
+          ? "기상 중"
+          : !me.grounded
+            ? "공중"
+            : me.load
+              ? "잡는 중"
+              : "균형";
   $("speed").textContent = Math.hypot(b.velocity.x, b.velocity.z).toFixed(1);
   $("tilt").textContent = Math.round((me.tilt * 180) / Math.PI) + "°";
-  $("hold").textContent = me.load ? "던지기" : "잡기";
+  $("hold").textContent = me.load
+    ? sim.trial && sim.time - pressedAt < 0.32
+      ? "밀기"
+      : "던지기"
+    : sim.trial
+      ? "밀기/잡기"
+      : "잡기";
   $("hold").classList.toggle("loaded", !!me.load);
-  $("notice").hidden = me.active && sim.mug.position.y > -5;
-  $("notice").textContent = "↻ 를 눌러 다시 시작";
+  $("jump").textContent = me.anchor ? "복귀" : "점프";
+  $("notice").hidden =
+    !sim.result && me.active && (sim.trial || sim.mug.position.y > -5);
+  $("notice").textContent = (sim.result ?? "낙하") + " · ↻ 다시 시작";
 }
 function frame(now) {
   const delta = previous ? Math.min(0.1, (now - previous) / 1000) : 0;
   previous = now;
-  if (!document.hidden) {
+  if (!document.hidden && !window.lab?.manual) {
     const key = (a, b) => Number(keys.has(a) || keys.has(b));
     const input = {
       x: joy.x + key("KeyD", "ArrowRight") - key("KeyA", "ArrowLeft"),
@@ -271,7 +389,10 @@ function frame(now) {
     };
     elapsed += delta;
     while (elapsed >= step) {
-      if (hold !== null && !me.load) me.grab();
+      if (hold !== null && !me.load && (!sim.trial || !consumed)) {
+        me.grab();
+        consumed = !!me.load;
+      }
       sim.tick(input);
       elapsed -= step;
     }
@@ -286,6 +407,11 @@ if (location.search === "?qa")
     get sim() {
       return sim;
     },
+    get inputs() {
+      return { moving: !!joy.x || !!joy.z, held: hold !== null };
+    },
+    draw,
+    camera,
     visuals,
     renderer,
   };

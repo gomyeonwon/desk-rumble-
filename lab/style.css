@@ -215,3 +215,30 @@ footer,
     right: 8px;
   }
 }
+#terrain {
+  color: white;
+  background: #202937;
+  border: 1px solid #ffffff44;
+  border-radius: 9px;
+  height: 42px;
+  font: inherit;
+  padding: 0 6px;
+}
+@media (max-width: 760px) {
+  .brand {
+    display: none;
+  }
+  #terrain {
+    margin-right: auto;
+  }
+}
+@media (max-width: 460px) {
+  #terrain {
+    width: 72px;
+  }
+  #modes button,
+  #bump,
+  #reset {
+    padding: 0 5px;
+  }
+}
