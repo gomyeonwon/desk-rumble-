@@ -3,9 +3,10 @@
   "version": "0.5.0",
   "description": "",
   "scripts": {
-    "test": "node test/sim.js",
+    "test": "node test/mechanics.js && node test/sim.js",
     "build": "node build.js",
-    "qa": "node test/browser.js"
+    "qa": "node test/browser.js",
+    "stage": "npm run build && mkdir -p public/play && cp -R dist/. public/play/"
   },
   "repository": {
     "type": "git",

@@ -1,31 +1,80 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ko">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#10161c"><link rel="icon" href="data:,">
-<title>DESK RUMBLE</title><link rel="stylesheet" href="style.css">
-</head>
-<body>
-<canvas></canvas>
-<section id="home">
-<header><b class="mark"><i></i><i></i><i></i></b> DESK RUMBLE</header>
-<main>
-<small>01 &nbsp; / &nbsp; SURVIVAL</small>
-<h1>DESK<br><em>RUMBLE</em></h1>
-<p>책상 위에서 끝까지 살아남아라</p>
-<div id="colors"></div>
-<button class="cta" id="start">경기 시작 <svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
-</main>
-<footer><b>1P</b> &nbsp; + &nbsp; 5 BOTS <span></span> LAST TOY STANDING</footer>
-</section>
-<nav><button id="help" aria-label="조작법">?</button><button id="audio" aria-label="소리"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button><button id="pause" hidden aria-label="일시정지">Ⅱ</button></nav>
-<section id="play" hidden>
-<div id="hud"><strong id="left"></strong><div><b id="status"></b><div id="track"><div id="hp"></div></div></div></div>
-<div id="clock"></div><div id="you">YOU</div>
-<div id="alert"></div><div id="feed" hidden></div>
-<div id="stick"><div id="nub"></div></div>
-<button id="grab" class="action">잡기</button><button id="hit" class="action">밀기</button>
-</section>
-<section hidden id="modal"><article><small id="kicker"></small><h2 id="title"></h2><div id="body"></div><button id="ok" class="cta"></button><button id="back">메인으로</button></article></section>
-<script src="game.js"></script>
-</body></html>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#10161c" />
+    <link rel="icon" href="data:," />
+    <title>DESK RUMBLE</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <canvas></canvas>
+    <section id="home">
+      <header>
+        <b class="mark"><i></i><i></i><i></i></b> DESK RUMBLE
+      </header>
+      <main>
+        <button id="arena" aria-label="경기장 전환">01 / WORKBENCH ⇄</button>
+        <h1>DESK<br /><em>RUMBLE</em></h1>
+        <p>책상 위에서 끝까지 살아남아라</p>
+        <div id="colors"></div>
+        <button class="cta" id="start">
+          경기 시작
+          <svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" /></svg>
+        </button>
+      </main>
+      <footer>
+        <b>1P</b> &nbsp; + &nbsp; 5 BOTS <span></span> LAST TOY STANDING
+      </footer>
+    </section>
+    <nav>
+      <button id="help" aria-label="조작법">?</button
+      ><button id="audio" aria-label="소리">
+        <svg viewBox="0 0 24 24">
+          <path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14" />
+        </svg></button
+      ><button id="pause" hidden aria-label="일시정지">Ⅱ</button>
+    </nav>
+    <section id="play" hidden>
+      <div id="hud">
+        <strong id="left"></strong>
+        <div>
+          <b id="status"></b>
+          <div id="track"><div id="hp"></div></div>
+        </div>
+      </div>
+      <div id="clock"></div>
+      <div id="wind" hidden></div>
+      <div id="you">YOU</div>
+      <div id="alert"></div>
+      <div id="feed" hidden></div>
+      <div id="stick"><div id="nub"></div></div>
+      <button id="grab" class="action">잡기</button
+      ><button id="hit" class="action">밀기</button>
+    </section>
+    <section hidden id="modal">
+      <article>
+        <small id="kicker"></small>
+        <h2 id="title"></h2>
+        <div id="body"></div>
+        <button id="ok" class="cta"></button><button id="back">메인으로</button>
+      </article>
+    </section>
+    <script>
+      if (
+        !document
+          .querySelector("canvas")
+          .getContext("webgl2", {
+            antialias: true,
+            powerPreference: "high-performance",
+          })
+      )
+        location.replace("legacy/");
+    </script>
+    <script src="game.js"></script>
+  </body>
+</html>
