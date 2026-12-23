@@ -220,7 +220,9 @@ function hud() {
     p.cd > 0 || (!p.dead && p.stun > 0) || !!p.owner,
   );
   $("hp").style.width =
-    (p.dead ? Math.max(0, 1 - p.cd / 6) * 100 : Math.max(0, p.hp)) + "%";
+    (p.dead
+      ? Math.min(1, Math.max(0, 1 - p.cd / 6)) * 100
+      : Math.max(0, p.hp)) + "%";
   const remaining = Math.max(0, Math.ceil(75 - m.time));
   $("clock").textContent =
     "0" +
@@ -247,10 +249,10 @@ function hud() {
 }
 function tick(t) {
   const elapsed = (t - previous) / 1000,
-    d = Math.min(0.12, elapsed);
+    d = Math.min(0.2, elapsed);
   previous = t;
   if (elapsed > 0.043) {
-    slow++;
+    slow = Math.min(39, slow + 1);
     if (slow === 16) resize(0.94);
     if (slow === 38) resize(0.75);
   } else slow = Math.max(0, slow - 1);

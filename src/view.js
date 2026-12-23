@@ -61,6 +61,7 @@ function discard(root) {
 export function select(skin) {
   if (hero) discard(hero.root);
   hero = toy(lobby, 0, skin);
+  if (quality <= 0.8) simplify(hero.root);
   hero.root.rotation.y = -0.36;
   hero.arms[0].rotation.x = -0.7;
   hero.arms[1].rotation.x = -0.38;
@@ -71,7 +72,28 @@ export function select(skin) {
   hero.root.position.y = 0.4;
 }
 let quality = 1.45;
+const lightweight = new Map();
+function simplify(root) {
+  root.traverse((node) => {
+    const m = node.material;
+    if (!m?.isMeshStandardMaterial) return;
+    if (!lightweight.has(m)) {
+      lightweight.set(
+        m,
+        new T.MeshLambertMaterial({
+          color: m.color,
+          vertexColors: m.vertexColors,
+          map: m.map,
+          transparent: m.transparent,
+        }),
+      );
+    }
+    node.material = lightweight.get(m);
+  });
+}
 export function resize(q = quality) {
+  if (q > quality) q = quality;
+  if (quality > 0.8 && q <= 0.8) simplify(scene);
   quality = q;
   renderer.shadowMap.enabled = q > 0.8;
   renderer.setPixelRatio(
@@ -245,6 +267,7 @@ export function draw(m, skin, time, delta) {
         a = p.toy
           ? toy(stage, p.id, (p.id + skin) % 6)
           : { root: prop(stage, p.kind) };
+        if (quality <= 0.8) simplify(a.root);
         views.set(p, a);
       }
       const o = a.root;

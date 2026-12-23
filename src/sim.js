@@ -442,6 +442,7 @@ export class Match {
           p.at.x = Math.max(-X, Math.min(X, p.x + input.x * dt * 5));
           p.at.z = Math.max(-Z, Math.min(Z, p.z + input.z * dt * 5));
           p.at.y = 1;
+          this.face(p, input.x, input.z);
         }
         continue;
       }
@@ -451,6 +452,8 @@ export class Match {
         this.ragdoll(p, false);
         this.release(p);
         p.dead = true;
+        p.stun = p.cd = 0;
+        p.v.setZero();
         p.link = null;
         p.rank = this.live.length + 1;
         this.world.removeBody(p.body);

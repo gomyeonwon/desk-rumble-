@@ -93,6 +93,20 @@ try {
     );
     await page.screenshot({ path: "result.jpg" });
   }
+  await page.evaluate(() => {
+    qa.launch();
+    qa.match.players[0].hp = 0;
+  });
+  await page.waitForFunction(
+    () => qa.match.players[0].dead && qa.match.time > 0.15,
+  );
+  assert(
+    await page.evaluate(
+      () =>
+        document.querySelector("#hp").offsetWidth <=
+        document.querySelector("#track").offsetWidth,
+    ),
+  );
   await page.evaluate(() => qa.launch(false));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: "portrait.jpg" });
