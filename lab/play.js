@@ -99,12 +99,32 @@ function clearInput() {
   hold = null;
   me?.drop();
 }
+let count = 1;
+const colors = [0xffbe16, 0x38b7ff, 0xf5664d, 0xa88cff, 0x76db7e, 0xf3eee8];
+for (const n of [1, 2, 6]) {
+  const button = document.createElement("button");
+  button.textContent = n + "인";
+  button.dataset.count = n;
+  button.onclick = () => {
+    count = n;
+    start();
+  };
+  $("modes").append(button);
+}
 function start() {
   clearInput();
-  sim = new Lab();
+  sim = new Lab(count);
   me = sim.rigs[0];
   elapsed = 0;
-  if (!visuals.length) visuals.push(makeRig(0xffbe16));
+  while (visuals.length < count) visuals.push(makeRig(colors[visuals.length]));
+  visuals.forEach((v, i) =>
+    Object.values(v).forEach((o) => (o.visible = i < count)),
+  );
+  for (const button of $("modes").children) {
+    const on = Number(button.dataset.count) === count;
+    button.classList.toggle("selected", on);
+    button.setAttribute("aria-pressed", on);
+  }
   focus.set(-0.5, 0.34, 0);
 }
 function resize() {
@@ -209,12 +229,16 @@ function draw(delta) {
     }
   });
   const b = me.base;
+  const track = count === 6 ? 0.48 : 0.8;
   if (me.active)
     focus.lerp(
-      new T.Vector3(b.position.x * 0.8 + 0.38, 0.32, b.position.z * 0.82),
+      new T.Vector3(b.position.x * track + 0.38, 0.32, b.position.z * track),
       1 - Math.exp(-delta * 6),
     );
-  const far = Math.max(7.9, 9 / camera.aspect);
+  const far = Math.max(
+    count === 6 ? 11.2 : count === 2 ? 9.3 : 7.9,
+    (count === 6 ? 14 : 9) / camera.aspect,
+  );
   camera.position.set(focus.x, far * 0.65, focus.z + far * 0.76);
   camera.lookAt(focus);
   renderer.render(scene, camera);

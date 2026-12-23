@@ -258,7 +258,8 @@ class Rig {
 
 export class Lab {
   constructor(count = 1) {
-    if (![1, 2].includes(count)) throw new RangeError("unsupported rig count");
+    if (![1, 2, 6].includes(count))
+      throw new RangeError("unsupported rig count");
     this.time = 0;
     this.world = new World({ gravity: new Vec3(0, -21, 0) });
     this.world.solver.iterations = 10;
@@ -268,9 +269,13 @@ export class Lab {
     this.mug = make(1.7, new Box(new Vec3(0.48, 0.56, 0.48)), 1, 0.56, 0);
     this.add(this.mug, 0.45);
     this.rigs = [new Rig(this, -1.8, 0)];
-    if (count === 2) {
+    if (count >= 2) {
       this.mug.position.z = -1.65;
       this.rigs.push(new Rig(this, 1.8, 0));
+    }
+    if (count === 6) {
+      for (const x of [-2.9, 2.9])
+        for (const z of [-1.8, 1.8]) this.rigs.push(new Rig(this, x, z));
     }
   }
   add(b, friction) {

@@ -56,6 +56,40 @@ try {
     timeout: 4000,
   });
   console.log("touch grab, throw, jump, fall and recovery OK");
+  const memories = [];
+  for (const n of [2, 6, 1, 6, 1, 6]) {
+    await p.locator('[data-count="' + n + '"]').tap();
+    await p.waitForFunction(
+      (n) => lab.sim.rigs.length === n && lab.sim.time > 0.3,
+      n,
+    );
+    const sample = await p.evaluate(() => {
+      const aligned = lab.sim.rigs.every((r, i) =>
+        ["base", "chest"].every((k) => {
+          const a = r[k],
+            b = lab.visuals[i][k];
+          return (
+            b.position.distanceTo(a.position) < 1e-6 &&
+            ["x", "y", "z", "w"].every(
+              (c) => Math.abs(b.quaternion[c] - a.quaternion[c]) < 1e-6,
+            )
+          );
+        }),
+      );
+      return {
+        aligned,
+        visible: lab.visuals.filter((v) => v.chest.visible).length,
+        ...lab.renderer.info.memory,
+        calls: lab.renderer.info.render.calls,
+      };
+    });
+    console.log(n, sample);
+    assert(sample.aligned && sample.visible === n);
+    if (n === 6) memories.push([sample.geometries, sample.textures]);
+    if (n === 2 || (n === 6 && memories.length === 1))
+      await shot(n === 2 ? "pair" : "six");
+  }
+  for (const memory of memories) assert.deepEqual(memory, memories[0]);
   assert.deepEqual(errors, []);
 } finally {
   server.close();
