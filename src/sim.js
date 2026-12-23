@@ -141,18 +141,18 @@ export class Match {
       });
     return p;
   }
-  release(p, power = 0) {
+  release(p, power = 0, lift = -1.2) {
     const q = p.hold;
     if (!q) return;
     p.hold = q.owner = null;
     q.body.collisionResponse = true;
     q.body.wakeUp();
-    q.v.set(p.dx * power, power ? (q.toy ? 2.6 : -1.2) : 0, p.dz * power);
+    q.v.set(p.dx * power, power ? (q.toy ? 2.6 : lift) : 0, p.dz * power);
     q.body.angularVelocity.set(p.dz * 7, 3, -p.dx * 7);
     q.source = p;
     q.safe = 0.38;
     if (q.toy) this.hit(q, p.dx, p.dz, power, power ? 14 : 0);
-    if (power) this.events.push(["throw", p,q]);
+    if (power) this.events.push(["throw", p, q]);
   }
   // Add lightweight pendulums only during knockdowns. They collide with the
   // table, while the torso resolves fighter and projectile impacts.
@@ -198,6 +198,7 @@ export class Match {
     let l = Math.hypot(x, z) || 1;
     k *= Math.min(1.15, 0.49 + this.time * 0.022);
     q.hp -= damage * (this.time < 12 ? 0.56 : 0.86);
+    q.probe = null;
     q.stun = 0.22 + k * 0.028;
     q.immune = 0.32;
     q.body.fixedRotation = false;
@@ -236,6 +237,45 @@ export class Match {
     if (grab) this.grab(p);
     else this.strike(p);
   }
+  throwProp(p) {
+    const item = p.hold;
+    const speed = 10 / Math.sqrt(item.body.mass + 0.25);
+    const target = nearest(
+      p,
+      this.live.filter((q) => {
+        const distance = dist(p, q);
+        return (
+          q !== p &&
+          !q.owner &&
+          distance < 6 &&
+          Math.abs(q.at.y - p.at.y) < 1.4 &&
+          (q.x - p.x) * p.dx + (q.z - p.z) * p.dz > 0.68 * distance
+        );
+      }),
+    );
+    // Launch from the hands even when two taps arrive between physics steps.
+    const reach = 0.62;
+    const height = p.at.y + 0.95 + item.h * 0.5;
+    let lift = -1;
+    if (target) {
+      const time = Math.max(0.1, (dist(p, target) - reach) / speed);
+      const lead = Math.min(0.22, time * 0.65);
+      this.face(
+        p,
+        target.x - p.x + target.v.x * lead,
+        target.z - p.z + target.v.z * lead,
+      );
+      // Choose initial vertical velocity only. Gravity, spin and collisions
+      // take over after release, without steering the body in flight.
+      const dy = target.at.y + 0.29 - height;
+      lift = Math.max(
+        -5,
+        Math.min(4.8, dy / time - 0.5 * this.world.gravity.y * time),
+      );
+    }
+    item.at.set(p.x + p.dx * reach, height, p.z + p.dz * reach);
+    this.release(p, speed, lift);
+  }
   grab(p, target) {
     if (p.dead) {
       if (p.cd <= 0 && !p.link) {
@@ -252,19 +292,7 @@ export class Match {
     }
     if (p.stun > 0 || p.owner || p.cd > 0) return;
     if (p.hold) {
-      if (!p.hold.toy) {
-        const aim = nearest(
-          p,
-          this.live.filter(
-            (q) =>
-              q !== p &&
-              !q.owner &&
-              dist(p, q) < 6 &&
-              (q.x - p.x) * p.dx + (q.z - p.z) * p.dz > 0.68 * dist(p, q),
-          ),
-        );
-        if (aim) this.face(p, aim.x - p.x, aim.z - p.z);
-      }
+      if (!p.hold.toy) return this.throwProp(p);
       return this.release(p, 10 / Math.sqrt(p.hold.body.mass + 0.25));
     }
     const q =
@@ -295,6 +323,7 @@ export class Match {
     if (q.toy) this.ragdoll(q, false);
     p.hold = q;
     q.owner = p;
+    q.probe = null;
     q.struggle = 0;
     if (!q.id && q.toy) this.pending = null;
     p.grip = q.toy ? 1.35 : 7;
@@ -354,6 +383,34 @@ export class Match {
   get live() {
     return this.players.filter((q) => !q.dead);
   }
+  // A blocked bot takes a short sidestep instead of pushing into the same prop.
+  unstick(p) {
+    const last = p.probe;
+    if (
+      !last ||
+      Math.hypot(p.x - last.x, p.z - last.z) > 0.5 ||
+      p.hold ||
+      p.swing > 0
+    ) {
+      p.probe = { x: p.x, z: p.z, time: this.time };
+    } else if (this.time - last.time > 0.86) {
+      p.probe = null;
+      const side = p.id % 2 === 0 ? 1 : -1;
+      let dx = -side * p.az,
+        dz = side * p.ax;
+      if (Math.abs(p.x) > X - 1 || Math.abs(p.z) > Z - 0.8) {
+        dx = -p.x;
+        dz = -p.z;
+      }
+      const len = Math.hypot(dx, dz) || 1;
+      p.ax = dx / len;
+      p.az = dz / len;
+      p.v.x = p.ax * 3.5;
+      p.v.z = p.az * 3.5;
+      p.v.y = Math.max(p.v.y, 2.8);
+      p.think = 0.36;
+    }
+  }
   ai(p) {
     p.think = rand(0.13, 0.3);
     let q = nearest(
@@ -389,7 +446,13 @@ export class Match {
       if (t) {
         x = t.x - p.x;
         z = t.z - p.z;
-        if (dist(p, t) < 1.4) this.grab(p, t);
+        if (dist(p, t) < 1.4) {
+          this.grab(p, t);
+          if (p.hold) {
+            x = q.x - p.x;
+            z = q.z - p.z;
+          }
+        }
       }
     }
     if (p.hold?.toy) {
@@ -397,8 +460,14 @@ export class Match {
       z = Math.sign(p.z) || 1;
       this.face(p, x, z);
       if (p.grip < 0.88) this.strike(p);
-    } else if (p.hold && d > 2 && d < 5 && Math.random() < 0.42) {
-      this.face(p, x, z);
+    } else if (
+      p.hold &&
+      p.grip < 6.78 &&
+      d > 2 &&
+      d < 5 &&
+      Math.random() < 0.42
+    ) {
+      this.face(p, q.x - p.x, q.z - p.z);
       this.grab(p);
     } else if (
       d < (p.hold ? 2.1 : 1.46) &&
@@ -526,6 +595,7 @@ export class Match {
       }
       if (p.id || this.bot) {
         if ((p.think -= dt) <= 0) this.ai(p);
+        if (p.at.y > 0.2) this.unstick(p);
       } else {
         p.ax = input.x;
         p.az = input.z;
@@ -536,7 +606,9 @@ export class Match {
         (p.id || this.bot ? 3.05 : 4.35) *
         (p.hold?.toy ? 0.72 : 1) *
         (this.players[0].link === p ? 0.78 : 1);
-      const drag = p.at.y < 0.54 ? 0.24 : 0.035;
+      const belowEdge =
+        p.at.y < 0.14 && (Math.abs(p.x) > X || Math.abs(p.z) > Z);
+      const drag = belowEdge ? 0 : p.at.y < 0.54 ? 0.24 : 0.035;
       p.v.x += (p.ax * speed - p.v.x) * drag;
       p.v.z += (p.az * speed - p.v.z) * drag;
       p.stride += Math.hypot(p.v.x, p.v.z) * dt * 4;
