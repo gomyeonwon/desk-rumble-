@@ -14,22 +14,22 @@
   <body>
     <canvas></canvas>
     <section id="home">
-      <header>
-        <b class="mark"><i></i><i></i><i></i></b> DESK RUMBLE
-      </header>
+      <div class="rainbow"></div>
+      <div class="feature">
+        <img id="hero" alt="" />
+        <div class="caption">
+          <b id="number"></b><strong id="species"></strong>
+        </div>
+      </div>
       <main>
         <button id="arena" aria-label="경기장 전환">01 / WORKBENCH ⇄</button>
         <h1>DESK<br /><em>RUMBLE</em></h1>
-        <p>책상 위에서 끝까지 살아남아라</p>
-        <div id="colors"></div>
+        <div id="colors" role="group" aria-label="캐릭터 선택"></div>
         <button class="cta" id="start">
           경기 시작
           <svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" /></svg>
         </button>
       </main>
-      <footer>
-        <b>1P</b> &nbsp; + &nbsp; 5 BOTS <span></span> LAST TOY STANDING
-      </footer>
     </section>
     <nav>
       <button id="help" aria-label="조작법">?</button
@@ -41,7 +41,7 @@
     </nav>
     <section id="play" hidden>
       <div id="hud">
-        <strong id="left"></strong>
+        <img id="avatar" alt="" /><strong id="left"></strong>
         <div>
           <b id="status"></b>
           <div id="track"><div id="hp"></div></div>
@@ -53,8 +53,10 @@
       <div id="alert"></div>
       <div id="feed" hidden></div>
       <div id="stick"><div id="nub"></div></div>
-      <button id="grab" class="action">잡기</button
-      ><button id="hit" class="action">밀기</button>
+      <button id="jump" class="action">점프</button
+      ><button id="hit" class="action">
+        <span id="tap">펀치</span><span id="long">꾹 잡기</span>
+      </button>
     </section>
     <section hidden id="modal">
       <article>
@@ -66,12 +68,10 @@
     </section>
     <script>
       if (
-        !document
-          .querySelector("canvas")
-          .getContext("webgl2", {
-            antialias: true,
-            powerPreference: "high-performance",
-          })
+        !document.querySelector("canvas").getContext("webgl2", {
+          antialias: true,
+          powerPreference: "high-performance",
+        })
       )
         location.replace("legacy/");
     </script>

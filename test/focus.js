@@ -96,13 +96,14 @@ try {
         const m = qa.match;
         if (m.time <= 0) return requestAnimationFrame(run);
         const [p, q] = m.players;
-        const press = (id) =>
-          document.getElementById(id).dispatchEvent(
-            new PointerEvent("pointerdown", {
-              bubbles: true,
-              cancelable: true,
-            }),
-          );
+        const press = (id) => {
+          for (const type of ["pointerdown", "pointerup"])
+            document
+              .getElementById(id)
+              .dispatchEvent(
+                new PointerEvent(type, { bubbles: true, cancelable: true }),
+              );
+        };
         p.cd = 0.1;
         press("hit");
         const queued = !!m.pending;
@@ -114,7 +115,7 @@ try {
         m.grab(q, p);
         press("hit");
         const first = p.struggle === 1 && p.owner === q;
-        press("grab");
+        press("jump");
         resolve({
           queued,
           cancelled,

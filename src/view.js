@@ -1,9 +1,12 @@
 import * as T from "three";
-import { toy, prop, desk, cuttingMat, group } from "./art.js";
+import { fighter, pose } from "./animals.js";
+import { glove, prop, desk, cuttingMat, group } from "./art.js";
 const scene = new T.Scene(),
   cam = new T.PerspectiveCamera(37, 2, 0.08, 65);
-scene.background = new T.Color("#192638");
-scene.fog = new T.FogExp2("#18263a", 0.029);
+const sky = new T.TextureLoader().load("media/sky.webp");
+sky.colorSpace = T.SRGBColorSpace;
+scene.background = sky;
+scene.fog = new T.FogExp2("#18263a", 0.012);
 const renderer = new T.WebGLRenderer({
   antialias: true,
   canvas: document.querySelector("canvas"),
@@ -35,41 +38,13 @@ export function lighting(night) {
   rim.color.set(night ? "#6cdfff" : "#a4ddff");
   sun.color.set(night ? "#ffc3ba" : "#fff0d9");
 }
-const lobby = group(scene),
-  stage = group(scene);
-function place(k, x, y, z, angle, s = 1) {
-  let o = prop(lobby, k);
-  o.position.set(x, y, z);
-  o.rotation.y = angle;
-  o.scale.setScalar(s);
-  return o;
-}
-place("mug", 2.1, 1.1, -2.3, -0.55, 2);
-place("pencil", -1, 0.16, 1.02, -0.42, 1.65);
-place("eraser", 1.38, 0.22, 0.62, 0.48, 1.26);
-place("ball", -1.37, 0.29, -0.36, 0, 0.9);
-place("book", -3.1, 0.33, -2.67, -0.24, 1.39);
-place("pencil", 1.66, 0.14, -0.68, 1.2, 1.4);
-let hero;
+const stage = group(scene);
 function discard(root) {
   root.removeFromParent();
   root.traverse((o) => {
     if (o.geometry?.userData.owned) o.geometry.dispose();
     if (o.material?.userData.owned) o.material.dispose();
   });
-}
-export function select(skin) {
-  if (hero) discard(hero.root);
-  hero = toy(lobby, 0, skin);
-  if (quality <= 0.8) simplify(hero.root);
-  hero.root.rotation.y = -0.36;
-  hero.arms[0].rotation.x = -0.7;
-  hero.arms[1].rotation.x = -0.38;
-  hero.arms[0].rotation.z = -0.33;
-  hero.arms[1].rotation.z = 0.34;
-  hero.legs[0].rotation.z = -0.2;
-  hero.legs[1].rotation.z = 0.2;
-  hero.root.position.y = 0.4;
 }
 let quality = 1.45;
 const lightweight = new Map();
@@ -132,6 +107,10 @@ const views = new Map(),
   );
 ring.rotation.x = -Math.PI / 2;
 stage.add(ring);
+const aim = new T.Mesh(new T.CircleGeometry(0.15, 3), ring.material);
+aim.rotation.order = "YXZ";
+aim.rotation.x = -Math.PI / 2;
+stage.add(aim);
 const limit = ring.clone();
 limit.material = new T.MeshBasicMaterial({
   color: 0xff5421,
@@ -157,6 +136,7 @@ const arcs = Array.from({ length: 6 }, () => {
   stage.add(a);
   return a;
 });
+const fists = Array.from({ length: 6 }, () => glove(stage));
 const dust = [],
   chip = new T.BoxGeometry(0.087, 0.087, 0.087),
   gold = new T.MeshBasicMaterial({ color: "#ffe268" });
@@ -196,23 +176,9 @@ export function clear() {
 }
 const pointer = document.querySelector("#you");
 export function draw(m, skin, time, delta) {
-  lobby.visible = !m;
-  stage.visible = !!m;
-  cam.clearViewOffset();
   if (!m) {
-    const tall = cam.aspect < 1;
-    hero.head.rotation.y = 0.06 * Math.sin(time * 1.3);
-    hero.head.position.y = 0.855 + 0.014 * Math.cos(time * 2.8);
-    cam.position.set(0.52, 1.58, tall ? 5.4 : 3.53);
-    cam.lookAt(0, 0.9, 0);
-    cam.setViewOffset(
-      innerWidth,
-      innerHeight,
-      tall ? -0.12 * innerWidth : -0.201 * innerWidth,
-      tall ? 0.194 * innerHeight : 0,
-      innerWidth,
-      innerHeight,
-    );
+    if (!renderer.info.render.frame) renderer.render(scene, cam);
+    return;
   } else {
     const me = m.players[0],
       live = m.live;
@@ -231,6 +197,14 @@ export function draw(m, skin, time, delta) {
     }
     for (const p of m.players) {
       const arc = arcs[p.id];
+      const fist = fists[p.id];
+      fist.visible =
+        p.swing > 0 && !p.dead && !p.owner && !p.hold && p.stun <= 0;
+      if (fist.visible) {
+        const l = 0.61 + 0.58 * Math.sin((Math.PI * p.swing) / 0.24);
+        fist.position.set(p.x + l * p.dx, p.at.y + 0.54, p.z + l * p.dz);
+        fist.rotation.y = Math.atan2(p.dx, p.dz);
+      }
       arc.visible = p.swing > 0 && !p.dead && !p.owner;
       if (!arc.visible) continue;
       arc.position.set(p.x, p.at.y + 0.24, p.z);
@@ -268,7 +242,7 @@ export function draw(m, skin, time, delta) {
       let a = views.get(p);
       if (!a) {
         a = p.toy
-          ? toy(stage, p.id, (p.id + skin) % 6)
+          ? fighter(stage, (p.id + skin) % 6)
           : { root: prop(stage, p.kind) };
         if (quality <= 0.8) simplify(a.root);
         views.set(p, a);
@@ -279,53 +253,11 @@ export function draw(m, skin, time, delta) {
         o.quaternion.copy(p.body.quaternion);
         continue;
       }
-      o.visible = !p.dead || !p.id;
-      if (!o.visible) continue;
-      if (p.dead && !a.ghost) {
-        a.ghost = true;
-        o.traverse((b) => {
-          if (b.isMesh) {
-            b.material = new T.MeshBasicMaterial({
-              color: 0x96efff,
-              transparent: true,
-              opacity: 0.3,
-              depthWrite: false,
-            });
-            b.material.userData.owned = true;
-          }
-        });
-      }
-      if (p.owner || (p.stun > 0 && !p.dead))
-        o.quaternion.copy(p.body.quaternion);
-      else
-        o.rotation.set(0, Math.atan2(p.dx, p.dz), Math.sin(p.stride) * 0.065);
-      const run = Math.min(1, Math.hypot(p.v.x, p.v.z) * 0.32);
-      for (let i = 0; i < 2; i++) {
-        const s = i ? 1 : -1,
-          step = s * Math.sin(p.stride) * run;
-        if (p.joints) {
-          const inv = o.quaternion.clone().invert();
-          a.arms[i].quaternion.copy(inv).multiply(p.joints[i].bodyB.quaternion);
-          a.legs[i].quaternion
-            .copy(inv)
-            .multiply(p.joints[i + 2].bodyB.quaternion);
-          continue;
-        }
-        a.arms[i].rotation.set(0, 0, 0);
-        a.legs[i].rotation.set(0, 0, 0);
-        a.legs[i].rotation.x =
-          p.stun > 0 ? Math.sin(time * 22 + i) * 1.24 : step * 0.66;
-        a.arms[i].rotation.x =
-          p.stun > 0
-            ? -2 + Math.sin(time * 18 + i)
-            : p.hold
-              ? -2.54
-              : p.swing > 0
-                ? -1.74
-                : -0.23 - step * 0.57;
-        a.arms[i].rotation.z = s * (p.swing > 0 ? 0.8 : 0.22);
-      }
+      pose(a, p, time, delta);
     }
+    aim.visible = !me.dead && !me.owner && me.stun <= 0;
+    aim.position.set(me.x + me.dx * 0.82, 0.035, me.z + me.dz * 0.82);
+    aim.rotation.y = Math.atan2(me.dx, me.dz) + Math.PI / 6;
     ring.visible = !me.dead;
     ring.position.set(me.x, 0.024, me.z);
     limit.visible = m.time > 45;

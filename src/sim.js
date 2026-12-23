@@ -245,7 +245,33 @@ export class Match {
     q.body.angularVelocity.set((z / l) * 10, 4, (-x / l) * 10);
     this.events.push(["hit", q, cause]);
   }
-  // Keep at most one human command, and never turn a queued throw into a grab.
+  canJump(p) {
+    return (
+      !this.done &&
+      !p.dead &&
+      !p.owner &&
+      p.stun <= 0 &&
+      Math.abs(p.v.y) < 0.8 &&
+      this.world.contacts.some(
+        (c) =>
+          (c.bi === this.floor && c.bj === p.body && c.ni.y > 0.65) ||
+          (c.bj === this.floor && c.bi === p.body && c.ni.y < -0.65),
+      )
+    );
+  }
+  jump() {
+    const p = this.players[0];
+    if (this.bot || !this.canJump(p)) return false;
+    p.v.y = p.hold ? 5.5 : 6.6;
+    return true;
+  }
+  // A throw can follow the swing arc before the next attack is ready.
+  actionDelay(p, grab) {
+    return Math.max(
+      p.stun,
+      grab && p.hold && !p.id && !this.bot ? p.swing : p.cd,
+    );
+  }
   command(grab) {
     const p = this.players[0];
     this.pending = null;
@@ -261,7 +287,7 @@ export class Match {
       }
       return;
     }
-    const wait = Math.max(p.cd, p.stun);
+    const wait = this.actionDelay(p, grab);
     if (wait > 0) {
       if (wait <= 0.14)
         this.pending = {
@@ -328,7 +354,7 @@ export class Match {
       }
       return;
     }
-    if (p.stun > 0 || p.owner || p.cd > 0) return;
+    if (p.owner || this.actionDelay(p, true) > 0) return;
     if (p.hold) {
       if (!p.hold.toy) return this.throwProp(p);
       return this.release(p, 10 / Math.sqrt(p.hold.body.mass + 0.25));
@@ -373,10 +399,10 @@ export class Match {
   }
   strike(p) {
     if (p.dead || p.owner || p.stun > 0 || p.cd > 0) return;
-    if (p.hold?.toy) return this.release(p, 7.3);
+    if (p.hold?.toy && (p.id || this.bot)) return this.release(p, 7.3);
     // Heavy props trade recovery time for knockback. A pencil has more reach.
     const mass = p.hold?.body.mass || 0;
-    p.cd = p.hold ? 0.98 + 0.18 * mass : 0.85;
+    p.cd = p.hold?.toy ? 0.48 : p.hold ? 0.98 + 0.18 * mass : 0.85;
     p.swing = 0.24;
     const range = p.hold ? (p.hold.kind === "pencil" ? 2.34 : 1.92) : 1.57;
     let targets = this.all.filter(
@@ -692,7 +718,8 @@ export class Match {
         p.az = input.z;
       }
       if (p.swing <= 0) this.face(p, p.ax, p.az);
-      if (!p.id && this.pending && p.cd <= 0) this.command(this.pending.grab);
+      if (!p.id && this.pending && this.actionDelay(p, this.pending.grab) <= 0)
+        this.command(this.pending.grab);
       const speed =
         (p.id || this.bot ? botSpeed : 2.35) *
         (p.hold?.toy ? 0.72 : 1) *
@@ -706,10 +733,13 @@ export class Match {
       if (p.hold) {
         let q = p.hold;
         const reach = p.swing > 0 ? 1.14 : 0.52;
+        const sweep = p.swing > 0 ? (p.swing / 0.24 - 0.5) * 2.45 : 0;
+        const dx = p.dx * Math.cos(sweep) + p.dz * Math.sin(sweep);
+        const dz = p.dz * Math.cos(sweep) - p.dx * Math.sin(sweep);
         q.at.set(
-          p.x + p.dx * reach,
+          p.x + dx * reach,
           p.at.y + (p.swing > 0 ? 0.36 : 1.18) + q.h,
-          p.z + p.dz * reach,
+          p.z + dz * reach,
         );
         q.v.setZero();
         if (!q.toy) {

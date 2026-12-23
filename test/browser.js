@@ -32,6 +32,11 @@ try {
   const session = await page.context().newCDPSession(page);
   const touch = (type, ...touchPoints) =>
     session.send("Input.dispatchTouchEvent", { type, touchPoints });
+  const hold = async () => {
+    await touch("touchStart", action);
+    await page.waitForTimeout(450);
+    await touch("touchEnd");
+  };
   const joy = { x: 131, y: 311, id: 1 },
     action = { x: 758, y: 322, id: 2 };
   await page.evaluate(() => {
@@ -39,7 +44,10 @@ try {
     qa.match.players[0].cd = 0;
   });
   await touch("touchStart", joy);
-  await touch("touchStart", joy, action);
+  await Promise.all([
+    touch("touchStart", joy, action),
+    touch("touchEnd", action),
+  ]);
   console.log(
     "input",
     await page.evaluate(() => [qa.joy, qa.match.players[0].cd]),
@@ -49,6 +57,11 @@ try {
   );
   await touch("touchEnd");
   await page.waitForFunction(() => qa.joy.x === 0);
+  const scale = await page.evaluate(() => visualViewport.scale);
+  for (let i = 0; i < 2; i++) await page.touchscreen.tap(400, 180);
+  await page.waitForTimeout(350);
+  assert.equal(await page.evaluate(() => visualViewport.scale), scale);
+  console.log("double tap scale", scale);
   // Isolate one stationary prop so gesture assertions do not race nearby bots.
   await page.evaluate(() => {
     const m = qa.match,
@@ -63,13 +76,26 @@ try {
     p.v.setZero();
     m.add("eraser", 0.32, 0.2, 0);
   });
-  await tap("#grab");
+  await hold();
   assert.equal(
     await page.evaluate(() => qa.match.players[0].hold?.kind),
     "eraser",
   );
-  await tap("#grab");
+  await Promise.all([touch("touchStart", action), touch("touchEnd", action)]);
+  assert(
+    await page.evaluate(
+      () =>
+        qa.match.players[0].cd > 0 &&
+        qa.match.players[0].hold?.kind === "eraser",
+    ),
+  );
+  await hold();
   assert(await page.evaluate(() => !qa.match.players[0].hold));
+  await page.waitForFunction(() => qa.match.canJump(qa.match.players[0]));
+  await tap("#jump");
+  await page.waitForFunction(() => qa.match.players[0].at.y > 0.7, null, {
+    timeout: 3000,
+  });
   await tap("#pause");
   await tap("#ok");
   await page.evaluate(() => {

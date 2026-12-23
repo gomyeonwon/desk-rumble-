@@ -22,7 +22,7 @@ function fixture() {
 {
   const { m, p, q, r } = fixture();
   m.grab(p, q);
-  m.strike(p);
+  m.command(true);
   m.hit(r, 1, 0, 3, 10, q);
   r.hp = 0;
   m.step();

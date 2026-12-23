@@ -1,5 +1,5 @@
 import { build } from "esbuild";
-import { mkdirSync, copyFileSync, readFileSync } from "node:fs";
+import { cpSync, mkdirSync, copyFileSync, readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
@@ -12,6 +12,7 @@ assert.equal(
 );
 assert.ok(old.equals(readFileSync("legacy/index.html")));
 mkdirSync("dist/legacy", { recursive: true });
+cpSync("src/media", "dist/media", { recursive: true });
 copyFileSync("legacy/index.html", "dist/legacy/index.html");
 for (const file of ["index.html", "style.css"])
   copyFileSync("src/" + file, "dist/" + file);

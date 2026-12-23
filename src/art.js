@@ -148,75 +148,6 @@ export function batch(root) {
     mesh(root, g, m, 0, 0, 0);
   }
 }
-export function toy(parent, id, skin = 0) {
-  const c = colors[skin],
-    root = group(parent),
-    torso = group(root),
-    head = group(root, 0, 0.85, 0),
-    arms = [],
-    legs = [];
-  const glow = cached(
-    "glow",
-    () => new T.MeshBasicMaterial({ color: "#a1ffff" }),
-  );
-  box(torso, ink, 0, 0.235, 0, 0.51, 0.55, 0.37, 0.11);
-  box(torso, c, 0, 0.32, 0.02, 0.59, 0.38, 0.42, 0.09);
-  box(torso, black, 0, 0.05, 0, 0.53, 0.105, 0.39);
-  box(torso, steel, 0, 0.056, 0.206, 0.18, 0.09, 0.045);
-  decal(torso, "0" + (id + 1), 0, 0.32, 0.235, 0.37, 0.21);
-  cyl(torso, steel, 0, 0.54, 0, 0.16, 0.16);
-  box(torso, steel, 0, 0.34, -0.23, 0.38, 0.35, 0.15);
-  box(head, c, 0, 0, 0, 0.85, 0.638, 0.66, 0.16);
-  box(head, ink, 0, -0.024, 0.187, 0.814, 0.46, 0.39, 0.145);
-  box(head, black, 0, -0.027, 0.243, 0.77, 0.386, 0.32, 0.135);
-  for (let s of [-1, 1]) {
-    const eye = box(
-      head,
-      glow,
-      s * 0.157,
-      -0.02,
-      0.404,
-      0.089,
-      0.159,
-      0.018,
-      0.009,
-    );
-    eye.rotation.z = s * -0.13;
-    cyl(head, ink, s * 0.416, 0, 0, 0.201, 0.077, "x");
-    cyl(head, steel, s * 0.46, 0, 0, 0.166, 0.041, "x");
-    cyl(head, c, s * 0.493, 0, 0, 0.135, 0.051, "x");
-    cyl(head, ink, s * 0.52, 0, 0, 0.061, 0.009, "x");
-    box(head, steel, s * 0.526, 0, 0, 0.008, 0.022, 0.081).rotation.x = 0.6;
-    box(head, white, s * 0.22, 0.318, 0, 0.054, 0.008, 0.38);
-    const arm = group(root, s * 0.345, 0.377, 0);
-    arms.push(arm);
-    ball(arm, steel, 0, 0, 0, 0.108);
-    box(arm, c, s * 0.049, -0.066, 0, 0.21, 0.245, 0.29, 0.073);
-    cyl(arm, ink, s * 0.062, -0.2, 0, 0.081, 0.16);
-    ball(arm, steel, s * 0.062, -0.232, 0, 0.094);
-    box(arm, c, s * 0.06, -0.34, 0.032, 0.235, 0.218, 0.256, 0.052);
-    box(arm, ink, s * 0.06, -0.459, 0.062, 0.243, 0.185, 0.265, 0.067);
-    box(arm, ink, -s * 0.042, -0.431, 0.17, 0.115, 0.127, 0.111, 0.04);
-    const leg = group(root, s * 0.154, 0, 0);
-    legs.push(leg);
-    cyl(leg, steel, 0, -0.127, 0, 0.085, 0.24);
-    ball(leg, ink, 0, -0.164, 0, 0.114);
-    box(leg, c, 0, -0.247, 0.04, 0.242, 0.193, 0.321, 0.052);
-    box(leg, black, 0, -0.338, 0.042, 0.264, 0.082, 0.354, 0.03);
-    box(leg, steel, 0, -0.236, 0.204, 0.131, 0.046, 0.011);
-  }
-  if (id === 0 || id === 3) {
-    cyl(head, ink, 0.272, 0.394, -0.104, 0.026, 0.29);
-    ball(head, id === 0 ? white : c, 0.272, 0.544, -0.104, 0.059);
-  } else if (id === 1 || id === 5) {
-    for (let i = -1; i <= 1; i++)
-      box(head, c, i * 0.13, 0.365, 0, 0.08, 0.157, 0.34);
-  } else box(head, ink, 0, 0.256, 0.177, 0.94, 0.099, 0.53, 0.044);
-  for (let i = 0; i < 3; i++)
-    box(head, ink, -0.064 + i * 0.064, -0.278, 0.314, 0.033, 0.04, 0.018);
-  for (let a of [torso, head, ...arms, ...legs]) batch(a);
-  return { root, arms, legs, head };
-}
 export function prop(parent, k) {
   const a = group(parent);
   if (k === "ball") ball(a, white, 0, 0, 0, 0.33);
@@ -314,61 +245,7 @@ export function desk(scene) {
       box(a, "#ffc047", s * 6.53, 0.006, t * 3.98, 0.51, 0.009, 0.052);
       box(a, "#ffc047", s * 6.76, 0.005, t * 3.74, 0.052, 0.009, 0.52);
       cyl(a, steel, s * 6.63, 0.002, t * 3.815, 0.062, 0.01);
-      box(a, ink, s * 6, -3, t * 3, 0.62, 5, 0.62);
     }
-  box(a, "#24303b", 0, -5.5, 0, 70, 1, 50);
-  box(a, "#253744", 0, 3, -9, 50, 18, 1);
-  box(a, "#354959", 0, -0.5, -6, 30, 0.7, 3);
-  box(a, ink, 0, 2.8, -6.5, 8.4, 4.8, 0.38, 0.14);
-  box(a, "#356277", 0, 2.8, -6.29, 8, 4.31, 0.08);
-  for (let i = 0; i < 9; i++)
-    box(
-      a,
-      i % 3 ? "#53839a" : "#ebb660",
-      -2.4 + (i % 3) * 0.28,
-      1.1 + i * 0.25,
-      -6.23,
-      1 + Math.random(),
-      0.087,
-      0.02,
-    );
-  box(a, ink, 0, 0.08, -5.31, 6, 0.29, 1.32);
-  for (let j = 0; j < 3; j++)
-    for (let i = 0; i < 15; i++)
-      box(
-        a,
-        i === 0 ? "#e24c17" : j % 2 ? steel : "#768594",
-        i * 0.382 - 2.67,
-        0.258,
-        -5.7 + j * 0.375,
-        0.344,
-        0.15,
-        0.335,
-      );
-  for (let s of [-1, 1]) {
-    cyl(a, ink, s * 5, 0.64, -5.51, 0.61, 1.61);
-    for (let i = 0; i < 6; i++)
-      cyl(
-        a,
-        [white, "#df4833", steel, "#fdba29"][i % 4],
-        s * 5 + i * 0.115 - 0.3,
-        1.53,
-        -5.45,
-        0.083,
-        2 + Math.random(),
-      ).rotation.z = (3 - i) * 0.139;
-    for (let j = 0; j < 4; j++)
-      box(
-        a,
-        [ink, white, steel, "#b9502f"][j],
-        s * 9,
-        -1.7 + j * 0.52,
-        0,
-        3,
-        0.506,
-        6,
-      ).rotation.y = 0.04 * j;
-  }
   batch(a);
 }
 // A self-healing cutting mat for the second desk layout.
@@ -409,4 +286,13 @@ export function cuttingMat(scene) {
   mat.visible = false;
   mat.castShadow = false;
   return mat;
+}
+
+export function glove(parent) {
+  const g = group(parent);
+  ball(g, "#ef2828", 0, 0, 0.08, 0.27, 0.25, 0.28);
+  ball(g, "#c32131", 0.19, -0.1, 0.01, 0.15, 0.13, 0.18);
+  box(g, white, 0, 0, -0.17, 0.38, 0.34, 0.17, 0.05);
+  batch(g);
+  return g;
 }

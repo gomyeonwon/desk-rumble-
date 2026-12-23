@@ -1,8 +1,8 @@
-import { Match, dt, names } from "./sim.js";
+import { Match, dt } from "./sim.js";
+import { animals, portrait } from "./animals.js";
 import { colors } from "./art.js";
 import {
   draw,
-  select,
   lighting,
   clear,
   knockCamera,
@@ -49,18 +49,18 @@ function unlock() {
 }
 function choose(i) {
   skin = i;
-  select(i);
+  $("hero").src = portrait(i);
+  $("species").textContent = animals[i];
+  $("number").textContent = "0" + (i + 1);
+  $("avatar").src = portrait(i);
   Array.from($("colors").children).forEach((b, j) =>
     b.setAttribute("aria-pressed", j === i),
   );
 }
 colors.forEach((c, i) => {
   const b = document.createElement("button");
-  b.setAttribute(
-    "aria-label",
-    ["주황", "파랑", "연두", "보라", "노랑", "분홍"][i],
-  );
-  b.style.setProperty("--c", c);
+  b.setAttribute("aria-label", animals[i]);
+  b.style.backgroundImage = "url(" + portrait(i) + ")";
   b.onclick = () => {
     choose(i);
     beep(400 + i * 85);
@@ -71,6 +71,7 @@ choose(0);
 $("arena").onclick = () => {
   night = !night;
   lighting(night);
+  $("home").classList.toggle("night", night);
   $("arena").textContent = night
     ? "02  /  NIGHT SHIFT  ⇄"
     : "01  /  WORKBENCH  ⇄";
@@ -81,6 +82,7 @@ function resetStick() {
   $("nub").style.transform = "";
 }
 function resetInput() {
+  cancelPress();
   if (m) m.pending = null;
   keys.clear();
   resetStick();
@@ -123,7 +125,7 @@ function showHelp() {
   modal(
     "DESK RUMBLE",
     "HOW TO PLAY",
-    "조이스틱 / WASD  ·  이동\n잡기 / E  ·  한 번 더 누르면 던지기\n밀기 / Space  ·  들고 있으면 휘두르기\n잡히면 두 번 눌러 탈출 · 탈락 후 잡기로 매달리기",
+    "조이스틱 / WASD  ·  이동\n짧게 / Space  ·  펀치 또는 휘두르기\n길게 / E  ·  잡기 또는 던지기\n점프 / J  ·  잡히면 버튼 두 번으로 탈출\n탈락 후 매달리기로 방해",
     m ? "계속하기" : "확인",
     closeDialog,
   );
@@ -148,13 +150,67 @@ function action(grab) {
   m.command(grab);
   effects();
 }
+// Gameplay uses Pointer Events. Suppress native double-tap zoom without debouncing taps.
+const preventZoom = (e) => {
+  if (e.cancelable) e.preventDefault();
+};
+addEventListener("dblclick", preventZoom, { capture: true });
+$("play").addEventListener("touchend", preventZoom, { passive: false });
+$("play").addEventListener("gesturestart", preventZoom, { passive: false });
+const holdMs = 320;
+let press = null;
+function cancelPress() {
+  if (press) clearTimeout(press.timer);
+  press = null;
+  $("hit").classList.remove("charging");
+}
+function finishPress(long) {
+  if (!press) return;
+  const start = press;
+  cancelPress();
+  const p = m?.players[0];
+  if (start.p === p && !p.owner && !p.dead && p.hold === start.held)
+    action(long);
+}
 $("hit").onpointerdown = (e) => {
   e.preventDefault();
-  action(false);
+  if (
+    e.button !== 0 ||
+    press ||
+    !m ||
+    m.done ||
+    frozen ||
+    lead > 0 ||
+    document.hidden
+  )
+    return;
+  const p = m.players[0];
+  if (p.dead || p.owner) return action(true);
+  if (e.isTrusted) $("hit").setPointerCapture(e.pointerId);
+  press = {
+    p,
+    held: p.hold,
+    id: e.pointerId,
+    at: e.timeStamp,
+    timer: setTimeout(() => finishPress(true), holdMs),
+  };
+  $("hit").classList.add("charging");
 };
-$("grab").onpointerdown = (e) => {
+$("hit").onpointerup = (e) => {
+  if (press?.id === e.pointerId) finishPress(e.timeStamp - press.at >= holdMs);
+};
+$("hit").onpointercancel = $("hit").onlostpointercapture = (e) => {
+  if (press?.id === e.pointerId) cancelPress();
+};
+$("hit").oncontextmenu = (e) => e.preventDefault();
+function jump() {
+  if (!m || frozen || lead > 0 || document.hidden || m.done) return;
+  if (m.players[0].owner) return action(false);
+  if (m.jump()) beep(680, 0.13);
+}
+$("jump").onpointerdown = (e) => {
   e.preventDefault();
-  action(true);
+  jump();
 };
 function move(e) {
   if (e.pointerId !== stick) return;
@@ -191,6 +247,7 @@ addEventListener("keydown", (e) => {
   }
   if (!m || frozen) return;
   keys.add(e.code);
+  if (e.code === "KeyJ") jump();
   if (["Space", "KeyE"].includes(e.code)) {
     e.preventDefault();
     action(e.code === "KeyE");
@@ -207,6 +264,7 @@ function syncVisibility() {
 document.addEventListener("visibilitychange", syncVisibility);
 addEventListener("pageshow", syncVisibility);
 addEventListener("pagehide", syncVisibility);
+const fighterName = (id) => (id ? animals[(skin + id) % 6] : "YOU");
 function effects() {
   for (let [kind, p, source] of m.events) {
     if (kind === "knock") {
@@ -217,7 +275,9 @@ function effects() {
     if (kind === "out") {
       lastOut = m.time;
       $("feed").textContent = p.id
-        ? (source ? names[source.id] + " → " : "") + names[p.id] + "  OUT"
+        ? (source ? fighterName(source.id) + " → " : "") +
+          fighterName(p.id) +
+          "  OUT"
         : "탈락 · 가까이 가서 매달리기";
       $("feed").style.borderColor = colors[(p.id + skin) % 6];
     }
@@ -262,11 +322,8 @@ function hud() {
     : "선풍기 작동 임박";
   $("status").textContent = p.dead ? "GHOST" : p.owner ? "잡혔다!" : "YOU";
   $("you").textContent = p.dead ? "GHOST" : "YOU";
-  $("hit").classList.toggle("wait", !p.owner && (p.cd > 0 || p.stun > 0));
-  $("grab").classList.toggle(
-    "wait",
-    !p.owner && (p.cd > 0 || (!p.dead && p.stun > 0)),
-  );
+  $("hit").classList.toggle("wait", !p.owner && m.actionDelay(p, true) > 0);
+  $("jump").classList.toggle("wait", !p.owner && !m.canJump(p));
   $("hp").style.width =
     (p.dead
       ? Math.min(1, Math.max(0, 1 - p.cd / 6)) * 100
@@ -277,20 +334,23 @@ function hud() {
     Math.floor(remaining / 60) +
     ":" +
     String(remaining % 60).padStart(2, "0");
-  $("hit").hidden = p.dead;
-  $("hit").textContent = p.hold ? (p.hold.toy ? "던지기" : "휘두르기") : "밀기";
-  $("grab").textContent = p.dead
+  $("tap").classList.toggle("wait", !!p.hold && p.cd > 0);
+  $("jump").hidden = p.dead;
+  if (press && (p.owner || p.dead || p.stun > 0 || p.hold !== press.held))
+    cancelPress();
+  const escape = p.struggle ? "한 번 더" : "탈출 ×2";
+  $("jump").textContent = p.owner ? escape : "점프";
+  $("tap").textContent = p.dead
     ? p.cd > 0
       ? Math.ceil(p.cd) + "s"
       : "매달리기"
-    : p.hold
-      ? "던지기"
-      : "잡기";
-  if (p.owner) {
-    $("grab").textContent = $("hit").textContent = p.struggle
-      ? "한 번 더"
-      : "탈출 ×2";
-  }
+    : p.owner
+      ? escape
+      : p.hold
+        ? "휘두르기"
+        : "펀치";
+  $("long").textContent =
+    p.dead || p.owner ? "" : p.hold ? "꾹 던지기" : "꾹 잡기";
   $("alert").textContent =
     lead > 0.38
       ? "READY"
@@ -332,7 +392,7 @@ function tick(t) {
         modal(
           "SURVIVAL  /  " + Math.floor(m.time) + " SEC",
           !m.winner ? "DRAW" : m.winner.id ? "#" + rank : "VICTORY",
-          (m.winner ? names[m.winner.id] + " 승리" : "동시 탈락") +
+          (m.winner ? fighterName(m.winner.id) + " 승리" : "동시 탈락") +
             "\n내 기록  ·  " +
             m.players[0].kos +
             " KO  ·  " +

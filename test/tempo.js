@@ -60,4 +60,24 @@ for (const bot of [false, true])
   m.command(true);
   assert(!p.owner && !q.hold);
 }
+{
+  const m = lane(false, false),
+    [p] = m.players;
+  for (let i = 0; i < 10; i++) m.step();
+  assert(m.jump());
+  assert(!m.jump());
+  for (let i = 0; i < 16; i++) m.step();
+  assert(p.at.y > 1.2 && !m.jump());
+  for (let i = 0; i < 45; i++) m.step();
+  assert(m.canJump(p));
+  const item = m.add("eraser", 0.4, 0.25, 0);
+  m.command(true);
+  assert.equal(p.hold, item);
+  m.command(false);
+  assert(p.swing > 0 && p.hold === item);
+  for (let i = 0; i < 20; i++) m.step();
+  assert(p.cd > 0);
+  m.command(true);
+  assert(!p.hold && item.v.length() > 5);
+}
 console.log("tempo passed");

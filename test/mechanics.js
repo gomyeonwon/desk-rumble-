@@ -10,12 +10,17 @@ function fixture() {
 }
 {
   const { m, p, q } = fixture();
+  for (const t of m.all.slice(6)) m.world.removeBody(t.body);
+  m.all = m.players.slice();
   m.grab(p, q);
   m.grab(q, p);
   m.grab(m.players[2], p);
   assert(p.hold === q && q.owner === p && !p.owner && !q.hold);
   m.step();
   m.strike(p);
+  assert(q.owner === p && p.swing > 0);
+  for (let i = 0; i < 31; i++) m.step();
+  m.command(true);
   assert(q.stun > 0 && !q.owner && q.body.collisionResponse);
   m.step();
   assert.equal(m.world.constraints.length, 4);
@@ -85,7 +90,7 @@ function fixture() {
   const { m, p } = fixture();
   const t = m.add("eraser", 0.2, 0.23, 0);
   m.grab(p, t);
-  p.cd = 0.09;
+  p.swing = 0.09;
   m.command(true);
   assert(m.pending);
   m.release(p);
