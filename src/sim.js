@@ -105,6 +105,8 @@ export class Match {
       dx: 0,
       dz: id === 0 ? -1 : 1,
       hp: 100,
+      kos: 0,
+      hits: 0,
       stun: 0,
       cd: 0,
       immune: 0,
@@ -126,7 +128,16 @@ export class Match {
           other.entity.owner
         )
           return;
-        const speed = Math.abs(contact.getImpactVelocityAlongNormal());
+        let speed = Math.abs(contact.getImpactVelocityAlongNormal());
+        // A spinning box can first touch with a corner moving away even
+        // while the centre of mass is driving into the target.
+        if (other.entity.launch?.until >= this.time) {
+          const delta = p.at.vsub(other.position);
+          delta.y += 0.25;
+          delta.normalize();
+          const closing = other.velocity.vsub(p.v).dot(delta);
+          speed = Math.max(speed, closing);
+        }
         if (speed > 6.8 && other.entity.source !== p) {
           const k = Math.min(16, speed * Math.sqrt(other.mass));
           this.hit(
@@ -151,7 +162,8 @@ export class Match {
     q.body.angularVelocity.set(p.dz * 7, 3, -p.dx * 7);
     q.source = p;
     q.safe = 0.38;
-    if (q.toy) this.hit(q, p.dx, p.dz, power, power ? 14 : 0);
+    if (q.toy) this.hit(q, p.dx, p.dz, power, power ? 14 : 0, undefined, p);
+    else q.launch = power ? { by: p, until: this.time + 0.85 } : null;
     if (power) this.events.push(["throw", p, q]);
   }
   // Add lightweight pendulums only during knockdowns. They collide with the
@@ -191,10 +203,25 @@ export class Match {
         this.world.addConstraint(joint);
       }
   }
-  hit(q, x, z, k, damage, cause) {
+  hit(q, x, z, k, damage, cause, attacker) {
     if (q.dead || q.owner) return;
     if (!q.id) this.pending = null;
     this.release(q);
+    // A moving prop or a knocked-down toy can carry a hit into another fighter.
+    // Expire ownership separately from the brief self-collision grace period.
+    if (damage > 0) {
+      const via = cause?.toy ? cause.lastHit : cause?.launch;
+      if (
+        !attacker &&
+        via?.until >= this.time &&
+        (!cause.toy || cause.stun > 0)
+      )
+        attacker = via.by;
+      if (attacker && attacker !== q) {
+        attacker.hits++;
+        q.lastHit = { by: attacker, until: this.time + 2.25 };
+      } else q.lastHit = null;
+    }
     let l = Math.hypot(x, z) || 1;
     k *= Math.min(1.15, 0.49 + this.time * 0.022);
     q.hp -= damage * (this.time < 12 ? 0.56 : 0.86);
@@ -323,6 +350,8 @@ export class Match {
     if (q.toy) this.ragdoll(q, false);
     p.hold = q;
     q.owner = p;
+    q.launch = null;
+    q.lastHit = null;
     q.probe = null;
     q.struggle = 0;
     if (!q.id && q.toy) this.pending = null;
@@ -363,12 +392,15 @@ export class Match {
           z,
           p.hold ? 5.45 + mass : 4.45,
           p.hold ? 25 + mass * 3 : 17,
+          undefined,
+          p,
         );
       else {
         q.body.wakeUp();
         q.v.set(p.dx * 8, 3, p.dz * 8);
         q.source = p;
         q.safe = 0.3;
+        q.launch = { by: p, until: this.time + 0.85 };
       }
     }
     this.events.push(["swing", p]);
@@ -581,7 +613,9 @@ export class Match {
         p.link = null;
         p.rank = this.live.length + 1;
         this.world.removeBody(p.body);
-        this.events.push(["out", p]);
+        const killer = p.lastHit?.until >= this.time ? p.lastHit.by : null;
+        if (killer) killer.kos++;
+        this.events.push(["out", p, killer]);
         continue;
       }
       p.stun -= dt;

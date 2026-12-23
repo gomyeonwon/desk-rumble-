@@ -199,17 +199,34 @@ document.addEventListener("visibilitychange", syncVisibility);
 addEventListener("pageshow", syncVisibility);
 addEventListener("pagehide", syncVisibility);
 function effects() {
-  for (let [kind, p] of m.events) {
+  for (let [kind, p, source] of m.events) {
     if (kind === "out") {
       lastOut = m.time;
       $("feed").textContent = p.id
-        ? names[p.id] + "  OUT"
+        ? (source ? names[source.id] + " → " : "") + names[p.id] + "  OUT"
         : "탈락 · 가까이 가서 매달리기";
       $("feed").style.borderColor = colors[(p.id + skin) % 6];
     }
     if (kind === "hit" || kind === "out") {
       impact(p);
       if (!p.id && sound) navigator.vibrate?.(26);
+    }
+    if (kind === "hit" && source && !source.toy) {
+      const pitch = {
+        mug: 980,
+        book: 84,
+        pencil: 580,
+        ball: 760,
+        phone: 380,
+        eraser: 170,
+        orange: 130,
+        duck: 490,
+      }[source.kind];
+      beep(
+        pitch,
+        source.kind === "mug" ? 0.35 : 0.1,
+        source.kind === "duck" ? "sawtooth" : "sine",
+      );
     }
     beep(
       { hit: 125, out: 370, swing: 210, throw: 520, grab: 820 }[kind],
@@ -301,7 +318,12 @@ function tick(t) {
         modal(
           "SURVIVAL  /  " + Math.floor(m.time) + " SEC",
           !m.winner ? "DRAW" : m.winner.id ? "#" + rank : "VICTORY",
-          m.winner ? names[m.winner.id] + " 승리" : "동시 탈락",
+          (m.winner ? names[m.winner.id] + " 승리" : "동시 탈락") +
+            "\n내 기록  ·  " +
+            m.players[0].kos +
+            " KO  ·  " +
+            m.players[0].hits +
+            "회 적중",
           "다시 경기",
           () => launch(),
         );
