@@ -181,3 +181,13 @@ Render의 기존 live 배포는 dep-dclvab8u01pc73f90jm0 (60b2658)이다. 무료
 - 기준 main a248b05054436b72126f41c554656451db3c9555, 기존 live dep-dcm2nv6gekts73f5eoog. 구현 0d33263289050743a1bc02fcba90857075437307, 목록·검증 736f05025a630024835b30d755209bf48febcdb4. [실험 절차와 수치](lab/v4/README.md), [실행 경로](https://desk-rumble.onrender.com/play/physics-lab-v4/). 배포 전 기록이며 최종 상태는 해당 PR 및 #22 정산 참조.
 - 1쌍당 장력 1회, 양쪽 독립 잡기와 해제, 기본 AI 접촉 잡기, 넘어질 때 연결 유지, 캐릭터 밀기·투척 충격량 42%. 컵 충돌·투척 동일. 3지형에서 맞잡기·동반 낙상·기상과 동반 추락 재현. 원거리 획득 0/18, 전방 접촉 12/12, 단일 초기 복귀 9/9. 6인 자연 경기 두 버전 각 6판 시간 종료. 27px 접근 다리 0/4는 양쪽 동일. 소프트웨어 렌더링 지연이 크고 실기기·수동 플레이는 미확인.
 - 설치된 잠금 파일 버전으로 npm test, npm run stage, node lab/v4/build.js 재생성 일치. 게시 변경은 목록과 신규 v4뿐이다. 기존 복원 원본과 압축 해제 SHA256 cc87ba6c7b0e3cbc056c7648dd8842b0e2b2d32e72e976f7c58f342d49aacf40 일치. v3 README의 미러 방식으로 node test/lab-staging.js http://127.0.0.1:8111 통과. PHOTO는 기존 자산과 잘못된 파일 처리만 확인했다. 임시 작업 디렉터리에서 FULL_MATCH=1 node <저장소>/test/browser.js http://127.0.0.1:8100/play/ 최초 점프 높이 대기 3초 초과, 동일 파일 재실행에서 6회 재시작과 전체 경기 45.4초 통과. Cloud에서 공개 v3는 CONNECT 403이었다.
+
+## #25 · PHYSICS LAB 5
+
+기준 main 589b16b579d464b104d6b43cbaa7fd1dd4054125, 기존 live dep-dcm5608u01pc738bjhv0. [구현 6cc1426](https://github.com/gomyeonwon/desk-rumble-/commit/6cc142690f0949d34fa195eaa8f44641ea27d987), 목록·검증 27ca84fa0778f9f7c01c62796c4050cb69996f07. [실행](https://desk-rumble.onrender.com/play/physics-lab-v5/) · [가이드·재현 명령·측정 JSON·연속 캡처](lab/v5/README.md). 실패 후보와 선택 근거는 e98f0ea, 9596a8c 및 재현 문서에 남겼다.
+
+- 실제 팔 접촉면에 제한된 관절을 걸고 양손이 한 쌍의 힘 상한을 공유한다. 하중과 관절 이탈에 따라 풀리고 한 번 누르는 동안에는 재획득하지 않는다. AI만 잡는 쌍은 제한을 유지한다. 세 지형에서 중립 홀드 5초, 거리·하중 이탈, 취소·동시 해제·재시작을 확인했다. 캐릭터·컵 투척 속도 변화 3.010·2.991 유지. 다리 27px 직진 실패는 그대로다.
+- Chromium 6인 고정 틱 6판씩 v4→v5 맞잡기 166→180, 연결 중 동반 낙상 14→12, 기상 완료 68→142. 모두 시간 종료. 역순 표본에서 v5의 프레임과 물리 p95가 악화됐다. 실기기·재미는 미검증이다.
+- 설치된 잠금 버전에서 npm test, npm run stage, node lab/v5/build.js 재생성 일치. 공개 변경은 목록과 신규 5판뿐이다. 원본 복원과 압축 해제 SHA256 cc87ba6c7b0e3cbc056c7648dd8842b0e2b2d32e72e976f7c58f342d49aacf40 일치. 루트가 legacy/index.html이고 play가 public/play인 로컬 미러에서 node test/lab-staging.js http://127.0.0.1:8111 통과. PHOTO는 파일 비교와 기존 잘못된 파일 처리만 확인했다.
+- 기존 /play/에서 임시 디렉터리로 이동해 FULL_MATCH=1 node <저장소>/test/browser.js http://127.0.0.1:8100/play/ 실행. 첫 실행 및 단독 재시도 모두 120행 오르기 탭 대기 중 #play가 입력을 가로챈 뒤 버튼이 사라져 30초 초과했다. 별도 임시 사본에서 844×390 유지, deviceScaleFactor 0.5, 낙하 직전 측정한 #jump 중심에 CDP touchStart·touchEnd를 보내는 방식으로 해당 탭만 바꿨다. 복귀, 재시작 6회, 전체 경기 45.18 시뮬레이션 초, 세로 전환까지 통과했다. 원래 검사의 시간 초과 원인은 미확정이다. 기존 게임·테스트 코드는 수정하지 않았다.
+- 병합 전 기록이다. 배포 결과와 공개 접속 여부는 #25 정산 참조.
