@@ -9,6 +9,7 @@ let night = false,
   ctx,
   sound = true,
   frozen = false,
+  dismiss = null,
   acc = 0,
   previous = 0,
   lead = 0,
@@ -65,19 +66,28 @@ $("arena").onclick = () => {
     ? "02  /  NIGHT SHIFT  ⇄"
     : "01  /  WORKBENCH  ⇄";
 };
-function resetInput() {
-  keys.clear();
+function resetStick() {
   stick = null;
   joy = { x: 0, z: 0 };
   $("nub").style.transform = "";
 }
-function launch(play = true) {
+function resetInput() {
+  keys.clear();
+  resetStick();
+}
+function closeDialog() {
+  dismiss = null;
+  frozen = false;
+  previous = performance.now();
+  $("modal").hidden = true;
+  $("ok").onclick = null;
   resetInput();
+}
+function launch(play = true) {
+  closeDialog();
   clear();
   unlock();
-  frozen = false;
   acc = 0;
-  $("modal").hidden = true;
   $("home").hidden = play;
   $("play").hidden = $("pause").hidden = !play;
   m = play ? new Match(false, night) : null;
@@ -89,6 +99,7 @@ function launch(play = true) {
 function modal(label, title, body, action, fn) {
   resetInput();
   frozen = true;
+  dismiss = fn === closeDialog ? closeDialog : null;
   $("modal").hidden = false;
   $("back").hidden = !m;
   $("kicker").textContent = label;
@@ -97,22 +108,24 @@ function modal(label, title, body, action, fn) {
   $("ok").textContent = action;
   $("ok").onclick = fn;
 }
-function pause() {
+function showHelp() {
   if (frozen || m?.done) return;
   modal(
     "DESK RUMBLE",
-    m ? "PAUSED" : "HOW TO PLAY",
+    "HOW TO PLAY",
     "조이스틱 / WASD  ·  이동\n잡기 / E  ·  한 번 더 누르면 던지기\n밀기 / Space  ·  들고 있으면 휘두르기\n탈락 후 잡기  ·  유령으로 매달리기",
     m ? "계속하기" : "확인",
-    () => {
-      frozen = false;
-      $("modal").hidden = true;
-    },
+    closeDialog,
   );
+}
+function pause() {
+  if (!m || frozen || m.done) return;
+  modal("DESK RUMBLE", "PAUSED", "", "계속하기", closeDialog);
 }
 $("start").onclick = () => launch();
 $("back").onclick = () => launch(false);
-$("pause").onclick = $("help").onclick = pause;
+$("pause").onclick = pause;
+$("help").onclick = showHelp;
 $("audio").onclick = () => {
   unlock();
   sound = !sound;
@@ -121,7 +134,7 @@ $("audio").onclick = () => {
   beep(780);
 };
 function action(grab) {
-  if (!m || frozen || lead > 0 || m.done) return;
+  if (document.hidden || !m || frozen || lead > 0 || m.done) return;
   const p = m.players[0];
   if (grab) m.grab(p);
   else m.strike(p);
@@ -150,19 +163,21 @@ function move(e) {
     "px)";
 }
 $("stick").onpointerdown = (e) => {
-  if (stick !== null) return;
+  if (stick !== null || frozen || document.hidden) return;
   stick = e.pointerId;
   $("stick").setPointerCapture(stick);
   move(e);
 };
 $("stick").onpointermove = move;
-$("stick").onlostpointercapture = (e) => {
-  if (e.pointerId === stick) resetInput();
+$("stick").onpointercancel = $("stick").onlostpointercapture = (e) => {
+  if (e.pointerId === stick) resetStick();
 };
 addEventListener("keydown", (e) => {
+  if (document.hidden) return;
+  if (m && !frozen && ["Space", "KeyE"].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   if (e.code === "Escape") {
-    if (frozen && m && !m.done) $("ok").click();
+    if (frozen) dismiss?.();
     else pause();
     return;
   }
@@ -174,13 +189,16 @@ addEventListener("keydown", (e) => {
   }
 });
 addEventListener("keyup", (e) => keys.delete(e.code));
-addEventListener("blur", () => {
+// Mobile browser chrome and transient focus changes must never open a dialog.
+addEventListener("blur", resetInput);
+function syncVisibility() {
   resetInput();
-  if (m) pause();
-});
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden && m) pause();
-});
+  previous = performance.now();
+  acc = 0;
+}
+document.addEventListener("visibilitychange", syncVisibility);
+addEventListener("pageshow", syncVisibility);
+addEventListener("pagehide", syncVisibility);
 function effects() {
   for (let [kind, p] of m.events) {
     if (kind === "out") {
@@ -248,7 +266,11 @@ function hud() {
           : "";
 }
 function tick(t) {
-  const elapsed = (t - previous) / 1000,
+  if (document.hidden) {
+    requestAnimationFrame(tick);
+    return;
+  }
+  const elapsed = Math.max(0, (t - previous) / 1000),
     d = Math.min(0.2, elapsed);
   previous = t;
   if (elapsed > 0.043) {

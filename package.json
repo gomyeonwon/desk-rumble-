@@ -1,12 +1,13 @@
 {
   "name": "desk-rumble",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "",
   "scripts": {
     "test": "node test/mechanics.js && node test/sim.js",
     "build": "node build.js",
     "qa": "node test/browser.js",
-    "stage": "npm run build && mkdir -p public/play && cp -R dist/. public/play/"
+    "stage": "npm run build && mkdir -p public/play && cp -R dist/. public/play/",
+    "focus": "node test/focus.js"
   },
   "repository": {
     "type": "git",
