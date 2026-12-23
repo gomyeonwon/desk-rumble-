@@ -1,0 +1,26 @@
+import { build } from "esbuild";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+const {
+  outputFiles: [js],
+} = await build({
+  entryPoints: ["lab/play.js"],
+  target: "es2020",
+  bundle: true,
+  minify: true,
+  write: false,
+  legalComments: "inline",
+});
+const read = (path) => readFileSync(path, "utf8");
+const html = read("lab/index.html")
+  .replace("/*STYLE*/", () => read("lab/style.css"))
+  .replace("/*JS*/", () => js.text.replaceAll("</script", "<\\/script"))
+  .replace("<!--LICENSES-->", () =>
+    ["three", "cannon-es"]
+      .map(
+        (name) =>
+          "<!--\n" + read("node_modules/" + name + "/LICENSE") + "\n-->",
+      )
+      .join("\n"),
+  );
+mkdirSync("dist-lab", { recursive: true });
+writeFileSync("dist-lab/index.html", html);

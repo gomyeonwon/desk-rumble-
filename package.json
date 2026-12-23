@@ -4,6 +4,9 @@
   "description": "",
   "scripts": {
     "test": "node test/ghosts.js && node test/mechanics.js && node test/lucky.js && node test/ringout.js && node test/edge.js && node test/tempo.js && node test/scoring.js && node test/range.js && node test/sim.js && node test/combat.js 1 51",
+    "lab:build": "node lab/build.js",
+    "lab:test": "node lab/check.js",
+    "lab:qa": "npm run lab:build && node lab/browser.js",
     "build": "node build.js",
     "qa": "node test/browser.js",
     "stage": "npm run build && mkdir -p public/play && cp -R dist/. public/play/",
