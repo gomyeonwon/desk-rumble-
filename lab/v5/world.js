@@ -141,6 +141,8 @@ class Clinch {
     if (a.chest.position.distanceTo(b.chest.position) > 1.65)
       return this.clear("distance");
     this.tension = 0;
+    // Both loads were solved against the same budget this tick.
+    const threshold = a.grip && b.grip ? 5 : 10;
     for (const r of [a, b]) {
       if (!r.grip) continue;
       const load = Math.hypot(...r.grip.equations.map((e) => e.multiplier));
@@ -149,7 +151,7 @@ class Clinch {
       if (gap(r.hand.joint) > 0.12) this.unbind(r, "shoulder");
       else if (error > 0.14) this.unbind(r, "separation");
       else {
-        const stressed = error > 0.065 && load > (this.other(r).grip ? 5 : 10);
+        const stressed = error > 0.065 && load > threshold;
         r.grip.strain = stressed ? (r.grip.strain || 0) + 1 : 0;
         if (r.grip.strain >= 6) this.unbind(r, "overload");
       }
@@ -578,6 +580,16 @@ export class Lab {
       r.control(
         others ? others[i - 1] : (this.map.bot?.(r, this, i) ?? { x, z }),
       );
+    }
+    // Alternating bot re-grabs must not renew the original AI timeout.
+    // Explicit second-player input and the human's own hand are exempt.
+    if (!others) {
+      for (const r of this.rigs) {
+        const pair = r.pair;
+        if (pair?.a !== r || this.time < pair.started + 2.4) continue;
+        if (!this.rigs[0].grip || this.rigs[0].pair !== pair)
+          pair.clear("ai-limit");
+      }
     }
     for (const r of this.rigs) if (r.active) drive(r, step);
     this.world.step(step);

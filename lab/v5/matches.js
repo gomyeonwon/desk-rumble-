@@ -161,6 +161,7 @@ try {
               row.stretch < 0.15 &&
               row.grabs === row.releases &&
               row.maxForce <= 19.00001 &&
+              row.maxAge <= 2.40001 &&
               !perf.hidden &&
               Number.isFinite(row.peakSpeed),
           );
