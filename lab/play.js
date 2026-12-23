@@ -17,7 +17,36 @@ const rim = new T.DirectionalLight(0xc0ebff, 2.3);
 rim.position.set(3, 3, -5);
 scene.add(rim);
 const table = group(scene);
-desk(table);
+const photo = !!$("studio");
+let arena,
+  paused = photo;
+if (!photo) desk(table);
+export function pauseArena(value) {
+  paused = value;
+  document.body.classList.toggle("match", !paused);
+  if (arena) {
+    start();
+    draw(0);
+  }
+  clearInput();
+  previous = 0;
+}
+export function setArena(map, canvas) {
+  const old = stages.get(map.id);
+  if (old) {
+    old.traverse((o) => {
+      o.geometry?.dispose();
+      o.material?.map?.dispose();
+      o.material?.dispose();
+    });
+    scene.remove(old);
+    stages.delete(map.id);
+  }
+  arena = map;
+  map.texture = new T.CanvasTexture(canvas);
+  map.texture.colorSpace = T.SRGBColorSpace;
+  count = 6;
+}
 const stages = new Map();
 function showTerrain(map) {
   table.visible = mug.visible = !sim.trial;
@@ -40,10 +69,41 @@ function showTerrain(map) {
       ),
     );
     geometry.computeVertexNormals();
-    mesh(stage, geometry, 0x468584).material.flatShading = true;
+    if (map.texture) {
+      geometry.setAttribute("uv", new T.Float32BufferAttribute(map.uv, 2));
+      stage.add(
+        new T.Mesh(geometry, new T.MeshBasicMaterial({ map: map.texture })),
+      );
+      const skirt = new T.BufferGeometry(),
+        points = [];
+      map.outline.forEach((a, i) => {
+        const b = map.outline[(i + 1) % map.outline.length];
+        points.push(
+          ...a.toArray(),
+          ...b.toArray(),
+          b.x,
+          -0.55,
+          b.z,
+          ...a.toArray(),
+          b.x,
+          -0.55,
+          b.z,
+          a.x,
+          -0.55,
+          a.z,
+        );
+      });
+      skirt.setAttribute("position", new T.Float32BufferAttribute(points, 3));
+      stage.add(
+        new T.Mesh(
+          skirt,
+          new T.MeshBasicMaterial({ side: T.DoubleSide, color: 0x264357 }),
+        ),
+      );
+    } else mesh(stage, geometry, 0x468584).material.flatShading = true;
     const edge = new T.LineLoop(
       new T.BufferGeometry().setFromPoints(
-        map.vertices.slice(0, map.rim.length),
+        map.outline ?? map.vertices.slice(0, map.rim.length),
       ),
       new T.LineBasicMaterial({ color: 0xffdb8a }),
     );
@@ -94,7 +154,7 @@ function shade(o, b) {
   const { x, y, z } = b.position;
   o.visible = sim.map.boundary(b.position).inside && y > 0;
   o.position.set(x, sim.map.height(x, z) + 0.012, z);
-  o.rotation.y = Math.atan(sim.map.slope(x));
+  o.rotation.y = Math.atan(sim.map.slope(x, z));
   o.material.opacity = Math.min(0.86, 0.48 / Math.max(0.1, y));
 }
 const mugShadow = shadow(1.75);
@@ -174,7 +234,7 @@ for (const n of [1, 2, 6]) {
 }
 function start() {
   clearInput();
-  sim = new Lab(count, $("terrain").value);
+  sim = new Lab(count, arena ?? $("terrain").value);
   showTerrain(sim.map);
   $("bump").hidden = sim.trial;
   distance = 0;
@@ -205,6 +265,7 @@ function resize() {
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  if (paused && sim) draw(0);
 }
 addEventListener("resize", resize);
 function move(e) {
@@ -252,7 +313,7 @@ $("bump").onclick = () => {
   sim.mug.velocity.set(-5.5, 0, 0);
 };
 addEventListener("keydown", (e) => {
-  if (e.repeat) return;
+  if (paused || e.repeat) return;
   keys.add(e.code);
   if (e.code === "KeyR") start();
   if (e.code === "KeyJ") me.jump();
@@ -341,7 +402,7 @@ function draw(delta) {
   const spread = Math.max(0, maxX - minX, maxZ - minZ) * 0.5;
   const target = Math.max(
     required,
-    minimum * (1 + Math.min(0.22, spread * 0.05)),
+    minimum * (paused ? 1.28 : 1 + Math.min(0.22, spread * 0.05)),
   );
   distance = distance
     ? T.MathUtils.lerp(distance, target, 1 - Math.exp(-delta * 4))
@@ -381,7 +442,7 @@ function draw(delta) {
 function frame(now) {
   const delta = previous ? Math.min(0.1, (now - previous) / 1000) : 0;
   previous = now;
-  if (!document.hidden && !window.lab?.manual) {
+  if (!paused && !document.hidden && !window.lab?.manual) {
     const key = (a, b) => Number(keys.has(a) || keys.has(b));
     const input = {
       x: joy.x + key("KeyD", "ArrowRight") - key("KeyA", "ArrowLeft"),
@@ -401,8 +462,8 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 resize();
-start();
-if (location.search === "?qa")
+if (!photo) start();
+if (new URLSearchParams(location.search).has("qa"))
   window.lab = {
     get sim() {
       return sim;

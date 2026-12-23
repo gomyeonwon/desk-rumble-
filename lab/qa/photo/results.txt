@@ -1,0 +1,11 @@
+face AI · WASM · 준비 877 ms · 추론 2745 ms　 /　 노란 테두리 밖은 낙사
+{ slope: 0.16046208442830023, memory: { geometries: 52, textures: 8 } } [ '3번 승리', 9.483333333333384, 5 ] frames mean / p95 32.915000000000006 50 heap 9653968
+blanket AI · WASM · 준비 1091 ms · 추론 2834 ms　 /　 노란 테두리 밖은 낙사
+{ slope: 0.1600966365204936, memory: { geometries: 52, textures: 8 } } [ '3번 승리', 9.05000000000003, 5 ] frames mean / p95 32.5 50.099999999998545 heap 9781628
+standing AI · WASM · 준비 586 ms · 추론 2857 ms　 /　 노란 테두리 밖은 낙사
+{ slope: 0.16176523006801374, memory: { geometries: 52, textures: 8 } } [ '6번 승리', 10.133333333333416, 5 ] frames mean / p95 39.165000000000056 83.29999999999927 heap 10301744
+desk AI · WASM · 준비 1011 ms · 추론 2493 ms　 /　 노란 테두리 밖은 낙사
+{ slope: 0.1657557651587772, memory: { geometries: 52, textures: 8 } } [ '3번 승리', 10.550000000000104, 5 ] frames mean / p95 30.83249999999989 50 heap 9994044
+offline 분석 실패 또는 중단 · 평면 대체 (AI 미적용)　 /　 노란 테두리 밖은 낙사
+{ slope: 0, memory: { geometries: 52, textures: 8 } } [ '2번 승리', 9.583333333333389, 5 ] frames mean / p95 31.66750000000011 50 heap 9061244
+PASS 156.0.8078.79

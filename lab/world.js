@@ -321,7 +321,12 @@ class Rig {
       (contact ? 1 : 0.14) * power * (chest.holder ? 0.38 : 1),
       force,
     );
-    if (contact) force.x += lab.map.slope(base.position.x) * 21 * 1.1 * power;
+    if (contact)
+      force.x +=
+        lab.map.slope(base.position.x, base.position.z) * 21 * 1.1 * power;
+    if (contact && lab.map.slopeZ)
+      force.z +=
+        lab.map.slopeZ(base.position.x, base.position.z) * 21 * 1.1 * power;
     if (!(this.climbing > t)) base.applyForce(force);
     const leanX = dx * amount * 0.09 + force.x * 0.014,
       leanZ = dz * amount * 0.09 + force.z * 0.014;
@@ -340,7 +345,7 @@ export class Lab {
     this.time = 0;
     this.world = new World({ gravity: new Vec3(0, -21, 0) });
     this.world.solver.iterations = 10;
-    this.map = terrain(id);
+    this.map = typeof id === "string" ? terrain(id) : id;
     this.trial = id !== "desk";
     if (this.trial) {
       this.desk = make(0, null, 0, 0, 0);
@@ -389,7 +394,9 @@ export class Lab {
       const a = this.time * 1.35 + i;
       const x = 2.6 * Math.cos(a) - pos.x,
         z = this.map.lane * Math.sin(2 * a) - pos.z;
-      r.control(others ? others[i - 1] : { x, z });
+      r.control(
+        others ? others[i - 1] : (this.map.bot?.(r, this, i) ?? { x, z }),
+      );
     }
     this.world.step(step);
     if (this.trial) {

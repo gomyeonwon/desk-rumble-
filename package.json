@@ -10,7 +10,9 @@
     "build": "node build.js",
     "qa": "node test/browser.js",
     "stage": "npm run build && mkdir -p public/play && cp -R dist/. public/play/",
-    "focus": "node test/focus.js"
+    "focus": "node test/focus.js",
+    "photo:build": "node lab/build.js --photo",
+    "photo:qa": "npm run photo:build && node lab/photo/qa.js"
   },
   "repository": {
     "type": "git",

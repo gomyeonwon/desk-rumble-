@@ -1,5 +1,45 @@
 # DESK RUMBLE 개발 기록
 
+## Issue #5 · PHOTO LAB 독립 실험
+
+PR #6의 `lab/bridge-4` HEAD `3a76c4b`에서 분기했다. 구현과 QA는 `ace37f1`이다. Render의 기존 사이트는 main 자동 배포, PR 미리보기 꺼짐, public 게시 및 원본 재생성 설정이다. 조회 당시 live 배포는 `60b2658`이다. 미병합 선행 Lab과 운영 게임을 함께 배포할 수 있어 main 반영과 Render 배포를 하지 않았다.
+
+### 실행
+
+저장소 루트에서 Node 24, Python 3, Chromium을 사용한다.
+
+```sh
+npm ci
+npm ci --prefix lab/photo --ignore-scripts
+npm run photo:build
+python3 -m http.server 8100 --bind 127.0.0.1
+```
+
+[로컬 PHOTO LAB](http://127.0.0.1:8100/dist-lab/photo/)에서 사진 선택 또는 지원 기기 촬영 → 지형 미리보기 → 분석 보기(원본·피사체·상대 깊이) → 지형 보기 → 6인 경기 시작. 노란색이 플레이어다. 스틱이나 WASD로 이동, 밀기/잡기 또는 Space를 짧게 떼면 밀고 길게 잡았다 떼면 던진다. 점프와 복귀는 J, 재시작은 ↻ 또는 R이다. 사진 변경 시 경기를 초기화한다. 분석이 길어지면 중단하고 평면으로 시작할 수 있다. 독립 전달 시 dist-lab/photo 폴더를 통째로 정적 HTTP 서버에서 제공한다. file:// 직접 열기는 지원하지 않는다.
+
+### 모델과 지형
+
+- [U²-Netp](https://github.com/xuebinqin/U-2-Net) 320² ONNX 4,574,861바이트. @planby-tech/rmbg-webgpu 0.2.1의 모델 파일만 사용하고 [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) 전문과 출처 고지를 복사한다. ONNX Runtime Web 1.27.0은 MIT. 상업 이용과 재배포가 허용되며 배포 시 고지 및 라이선스를 유지한다. 기본 WASM 바이너리는 13,479,978바이트, 모델·JS 등 포함 첫 분석에 약 18.1 MB(무압축, 페이지 제외). 같은 출처의 정적 파일만 요청한다. 이미지 데이터는 메모리와 전용 워커에서 처리하고 결과 수신·오류·취소·시간 초과 시 워커를 종료한다. 재생성 시 이전 메시와 텍스처를 해제한다.
+- Depth Anything 모델 다운로드가 403으로 막혀 합성 타원체와 배경 평면으로 직접 학습한 MIT 상대 역깊이 회귀 모델(979바이트)을 함께 공개한다. 마스크, 피사체 중심과 면적, 세로 위치와 밝기를 입력으로 받는 은닉 유닛 12개 MLP다. 재학습은 Python과 numpy 2.3.5에서 `OPENBLAS_NUM_THREADS=1 python lab/photo/train.py`. 합성 검증점 2만 개 MAE 0.04675는 같은 생성 규칙에서의 수치다. 일반 사진의 실제 거리 정확도는 미검증이며, 여러 피사체, 가림, 극단적 종횡비에서 부정확할 수 있다. 복원된 3D 형상으로 해석하지 않는다.
+- 사진은 긴 변 최대 1536px로 축소하고 고정 쿼터뷰에 맞춰 여백을 보정한다. 깊이와 마스크를 혼합해 세 번 평활화하고 축별 기울기를 0.16 이하로 제한한다. 8×5.6 직사각형 전체를 이동 가능하게 두고 스폰 6개와 노란 낙사 경계를 제공한다. 외곽은 피사체 윤곽과 독립적이다. Cannon Heightfield와 렌더링에 동일한 20×14 셀과 대각선을 사용한다. 기존 Lab의 힘 제어, 잡기·매달리기·탈락·종료, 시점, 입력을 공유한다. 5개 봇은 가까운 상대를 잡아 바깥쪽으로 던지고 가장자리에서 물러난다.
+- [ORT 지원표](https://onnxruntime.ai/docs/get-started/with-javascript/web.html#supported-versions)는 iOS Safari에 WASM 지원을 표시한다. WebGL 2와 WASM SIMD가 필요하다. 선택적 `?gpu`는 WebGPU 시도 후 실패하면 WASM으로 재시도한다. 이 환경에서는 WASM 전환만 확인했다. iPhone Safari 실기기, 카메라 호출, HEIC 해독, 실제 GPU 가속, 장기 발열 및 조작 재미는 미검증이다.
+
+### 재현 결과
+
+위 서버 실행 중 다른 터미널에서 `npm run photo:qa`. Chromium 156.0.8078.79, Linux AMD EPYC 9V74 4 CPU 할당, SwiftShader, 844×390 터치 에뮬레이션, 단일 스레드 WASM. [측정 로그](lab/qa/photo/results.txt). 시간 단위는 ms이며 준비는 모델 요청부터 세션 초기화와 전처리까지, 추론은 마스크와 깊이 계산을 포함한다.
+
+| 합성 입력 및 결과 | 준비 | 추론 | 프레임 평균 / p95 | 종료(초) |
+|---|---:|---:|---:|---:|
+| [얼굴](lab/qa/photo/face-maps.png) · [지형](lab/qa/photo/face-preview.png) · [경기](lab/qa/photo/face-match.png) | 877 | 2745 | 32.9 / 50.0 | 9.48 |
+| [이불 위 동물](lab/qa/photo/blanket-maps.png) · [지형](lab/qa/photo/blanket-preview.png) · [경기](lab/qa/photo/blanket-match.png) | 1091 | 2834 | 32.5 / 50.1 | 9.05 |
+| [서 있는 동물](lab/qa/photo/standing-maps.png) · [지형](lab/qa/photo/standing-preview.png) · [경기](lab/qa/photo/standing-match.png) | 586 | 2857 | 39.2 / 83.3 | 10.13 |
+| [컵과 젓가락](lab/qa/photo/desk-maps.png) · [지형](lab/qa/photo/desk-preview.png) · [경기](lab/qa/photo/desk-match.png) | 1011 | 2493 | 30.8 / 50.0 | 10.55 |
+| [모델 요청 차단](lab/qa/photo/offline-maps.png) · [평면](lab/qa/photo/offline-preview.png) · [경기](lab/qa/photo/offline-match.png) | — | — | 31.7 / 50.0 | 9.58 |
+
+- 다섯 경우에 스폰 간격과 여유, 모든 정점 연결과 삼각형 중심 높이 일치, 경사, 1인 착지·점프·횡단·낙사, 6인 터치 3점 동시 입력과 취소, 유한 좌표, 승리와 재시작을 확인했다. 모두 5명 탈락. 프레임 40개 측정 이후 고정 틱으로 진행했다. 잡기 표시까지 한 번 렌더링한 후 매회 지오메트리 52개와 텍스처 8개, GC 후 JS 힙 9.06~10.30 MB였다. GPU와 워커 최대 메모리를 포함하지 않는다. 외부 요청이나 POST는 관찰되지 않았다.
+- 별도 패키지의 일반 /photo/에서도 합성 게임 이미지로 390×844 파일 선택 후 640×360 전환, 점프, 실시간 2번 승리, 재시작을 확인했다.
+- `npm test`, `npm run lab:test`, `npm run lab:qa`, `npm run stage`, `git diff --exit-code -- public/play`, `FULL_MATCH=1 npm run qa -- http://127.0.0.1:8100/public/play/` 통과. 기존 경기 40.60초. 원본 SHA256 cc87ba6c7b0e3cbc056c7648dd8842b0e2b2d32e72e976f7c58f342d49aacf40 유지.
+
 ## Issue #4 · 좁은 고정 발판 검토
 
 main `3ef79e1` 및 PR #2 `b428c54` 확인 후 선행 브랜치에서 분기했다. 구현과 검사는 `fe7e305`에 있다. Lab 전용이며 main 병합과 Render 배포는 하지 않았다.
