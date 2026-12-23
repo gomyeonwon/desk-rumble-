@@ -10,10 +10,12 @@ function fixture() {
 }
 {
   const { m, p, q } = fixture();
-  for (const t of m.all.slice(6)) m.world.removeBody(t.body);
-  m.all = m.players.slice();
+  for (const t of m.all.slice(3)) m.world.removeBody(t.body);
+  m.all = m.players = m.players.slice(0, 3);
+  m.players[2].at.set(1, 0.38, 0);
   m.grab(p, q);
   m.grab(q, p);
+  m.players[2].at.set(5, 0.38, 0); // Keep the third fighter outside the throw path.
   m.grab(m.players[2], p);
   assert(p.hold === q && q.owner === p && !p.owner && !q.hold);
   m.step();

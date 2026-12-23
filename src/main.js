@@ -125,7 +125,7 @@ function showHelp() {
   modal(
     "DESK RUMBLE",
     "HOW TO PLAY",
-    "조이스틱 / WASD  ·  이동\n짧게 / Space  ·  펀치 또는 휘두르기\n길게 / E  ·  잡기 또는 던지기\n점프 / J  ·  잡히면 버튼 두 번으로 탈출\n탈락 후 매달리기로 방해",
+    "조이스틱 / WASD  ·  이동\n짧게 / Space  ·  펀치 또는 휘두르기\n길게 / E  ·  잡기 또는 던지기\n점프 / J  ·  잡히면 버튼 두 번으로 탈출\n절벽에서 점프로 복귀 (연장 전 1회)\n탈락 후 매달리기로 방해",
     m ? "계속하기" : "확인",
     closeDialog,
   );
@@ -233,9 +233,12 @@ $("stick").onpointerdown = (e) => {
   move(e);
 };
 $("stick").onpointermove = move;
-$("stick").onpointercancel = $("stick").onlostpointercapture = (e) => {
-  if (e.pointerId === stick) resetStick();
-};
+$("stick").onpointerup =
+  $("stick").onpointercancel =
+  $("stick").onlostpointercapture =
+    (e) => {
+      if (e.pointerId === stick) resetStick();
+    };
 addEventListener("keydown", (e) => {
   if (document.hidden) return;
   if (m && !frozen && ["Space", "KeyE"].includes(e.code)) e.preventDefault();
@@ -303,7 +306,9 @@ function effects() {
       );
     }
     beep(
-      { hit: 125, out: 370, swing: 210, throw: 520, grab: 820 }[kind],
+      { hit: 125, out: 370, swing: 210, throw: 520, grab: 820, catch: 295 }[
+        kind
+      ],
       kind === "out" ? 0.45 : 0.104,
       kind === "hit" ? "triangle" : "sine",
     );
@@ -320,8 +325,18 @@ function hud() {
       ? "◀◀  FAN"
       : "FAN  ▶▶"
     : "선풍기 작동 임박";
-  $("status").textContent = p.dead ? "GHOST" : p.owner ? "잡혔다!" : "YOU";
-  $("you").textContent = p.dead ? "GHOST" : "YOU";
+  $("status").textContent = p.ledge
+    ? "매달림"
+    : p.dead
+      ? "GHOST"
+      : p.owner
+        ? "잡혔다!"
+        : "YOU";
+  $("you").textContent = p.ledge
+    ? "↑ " + p.ledge.left.toFixed(1)
+    : p.dead
+      ? "GHOST"
+      : "YOU";
   $("hit").classList.toggle("wait", !p.owner && m.actionDelay(p, true) > 0);
   $("jump").classList.toggle("wait", !p.owner && !m.canJump(p));
   $("hp").style.width =
@@ -336,10 +351,12 @@ function hud() {
     String(remaining % 60).padStart(2, "0");
   $("tap").classList.toggle("wait", !!p.hold && p.cd > 0);
   $("jump").hidden = p.dead;
+  $("hit").hidden = !!p.ledge;
+  if (p.ledge) cancelPress();
   if (press && (p.owner || p.dead || p.stun > 0 || p.hold !== press.held))
     cancelPress();
   const escape = p.struggle ? "한 번 더" : "탈출 ×2";
-  $("jump").textContent = p.owner ? escape : "점프";
+  $("jump").textContent = p.ledge ? "오르기" : p.owner ? escape : "점프";
   $("tap").textContent = p.dead
     ? p.cd > 0
       ? Math.ceil(p.cd) + "s"

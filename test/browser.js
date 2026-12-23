@@ -96,6 +96,30 @@ try {
   await page.waitForFunction(() => qa.match.players[0].at.y > 0.7, null, {
     timeout: 3000,
   });
+  await page.evaluate(() => {
+    const p = qa.match.players[0];
+    p.at.set(0, -0.02, 4.7);
+    p.v.set(0, -3, 0);
+  });
+  await page.waitForFunction(
+    () => document.querySelector("#jump").textContent === "오르기",
+    null,
+    { timeout: 4000 },
+  );
+  assert(await page.locator("#hit").isHidden());
+  if (process.env.CAPTURE_EDGE)
+    await page.screenshot({ path: "/tmp/edge.jpg" });
+  await tap("#jump");
+  await page.waitForFunction(
+    () => {
+      const p = qa.match.players[0];
+      return !p.dead && p.z < 4.25 && qa.match.canJump(p);
+    },
+    null,
+    { timeout: 15000 },
+  );
+  assert(await page.locator("#hit").isVisible());
+  console.log("touch climb passed");
   await tap("#pause");
   await tap("#ok");
   await page.evaluate(() => {

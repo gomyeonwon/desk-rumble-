@@ -49,8 +49,14 @@ export function pose(a, p, time, delta) {
   const step = Math.sin(p.stride * 1.5) * run;
   const swing = p.swing > 0 ? Math.sin((Math.PI * p.swing) / 0.24) : 0;
   if (loose) a.roll += delta * (p.owner ? 4 : p.body.angularVelocity.z + 2);
-  else a.roll = 0;
-  mat.rotation = loose ? a.roll : step * 0.13 - p.dx * (0.09 + 0.55 * swing);
+  else
+    a.roll =
+      Math.atan2(Math.sin(a.roll), Math.cos(a.roll)) * Math.exp(-delta * 14);
+  mat.rotation = p.ledge
+    ? Math.sin(time * 9) * 0.18
+    : loose
+      ? a.roll
+      : a.roll + step * 0.13 - p.dx * (0.09 + 0.55 * swing);
   const width = widths[skin],
     img = mat.map.image;
   const height = img ? (width * img.height) / img.width : 1.1;
