@@ -135,6 +135,7 @@ export class Match {
             p.z - other.position.z,
             k * 0.62,
             k * 1.7,
+            other.entity,
           );
         }
       });
@@ -151,7 +152,7 @@ export class Match {
     q.source = p;
     q.safe = 0.38;
     if (q.toy) this.hit(q, p.dx, p.dz, power, power ? 14 : 0);
-    if (power) this.events.push(["throw", p]);
+    if (power) this.events.push(["throw", p,q]);
   }
   // Add lightweight pendulums only during knockdowns. They collide with the
   // table, while the torso resolves fighter and projectile impacts.
@@ -190,7 +191,7 @@ export class Match {
         this.world.addConstraint(joint);
       }
   }
-  hit(q, x, z, k, damage) {
+  hit(q, x, z, k, damage, cause) {
     if (q.dead || q.owner) return;
     if (!q.id) this.pending = null;
     this.release(q);
@@ -203,7 +204,7 @@ export class Match {
     q.body.updateMassProperties();
     q.v.set((x / l) * k, Math.min(4, k * 0.38), (z / l) * k);
     q.body.angularVelocity.set((z / l) * 10, 4, (-x / l) * 10);
-    this.events.push(["hit", q]);
+    this.events.push(["hit", q, cause]);
   }
   // Keep at most one human command, and never turn a queued throw into a grab.
   command(grab) {
