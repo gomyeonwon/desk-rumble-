@@ -43,6 +43,7 @@ try {
     await p.waitForSelector("#review", { timeout: 55000 });
     const report = await p.innerText("#report");
     console.log(file, report);
+    assert(!report.includes("평면 대체"));
     if (old)
       await p.evaluate(() => {
         const scene = lab.visuals[0].handle.parent;
@@ -134,6 +135,8 @@ try {
         );
         if (minEdge < 0.75 || minPair < 1.5 || m.spawns.length !== 6)
           throw Error("spawn");
+        if (m.steer && (!climb[4] || !settled[4] || block.some((b) => !b[2])))
+          throw Error("recovery or contact");
         console.log(
           "probes",
           JSON.stringify({ motion, climb, settled, block, minEdge, minPair }),

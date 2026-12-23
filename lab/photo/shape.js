@@ -45,7 +45,7 @@ function subject(mask) {
   }
   return { main, l, r, t, b };
 }
-export function silhouette(data, u, v) {
+export function silhouette(data, u, v, maxBlocks = 2) {
   const light = data.light ?? data.depth;
   const bounds = subject(data.mask);
   if (!bounds) return;
@@ -202,6 +202,7 @@ export function silhouette(data, u, v) {
     h[k] + 0.45 * Math.abs(light[sample(k)] - light[sample(k + N + 1)]);
   peaks.sort((a, b) => score(b) - score(a));
   for (const k of peaks) {
+    if (!maxBlocks) break;
     const [x, z] = center(k);
     if (blocks.some(([a, b]) => Math.hypot(a - x, b - z) < 2.65)) continue;
     const w = 0.33 + 0.18 * light[sample(k)],
@@ -219,7 +220,7 @@ export function silhouette(data, u, v) {
       continue;
     paths = safe;
     blocks.push([x, z, w, d, height(x, z) + 0.65 + 0.28 * light[sample(k)]]);
-    if (blocks.length === 2) break;
+    if (blocks.length === maxBlocks) break;
   }
   const spawns = [];
   for (let i = 0; i < 6; i++) {
@@ -244,7 +245,11 @@ export function silhouette(data, u, v) {
         maximum = value;
       }
     }
-    if (!best) return;
+    // Keep the silhouette when an optional obstacle crowds the sixth spawn.
+    if (!best)
+      return blocks.length
+        ? silhouette(data, u, v, blocks.length - 1)
+        : undefined;
     spawns.push(best);
   }
   const nearest = (p) => {
