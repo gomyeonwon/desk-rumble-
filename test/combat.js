@@ -72,6 +72,8 @@ try {
           else if (m.time - probe.t > 2) {
             if (process.env.TRACE)
               console.log(
+                i + seed,
+                night,
                 p.id,
                 m.time.toFixed(1),
                 [p.x, p.at.y, p.z, p.ax, p.az]
@@ -89,8 +91,16 @@ try {
         }
         assert(m.time < 76);
       }
+      assert(m.players.reduce((sum, p) => sum + p.kos, 0) <= 6 - m.live.length);
+      assert(m.players.every((p) => p.hits >= p.kos));
       if (m.winner) wins[m.winner.id]++;
       duration += m.time;
+    }
+    assert.equal(instant, 0);
+    assert(maxHold < 1.5);
+    if (night && rounds === 1 && seed === 51) {
+      assert.equal(stuck, 0);
+      assert(drought < 6, "Finalists stuck behind books");
     }
     console.log({
       night,

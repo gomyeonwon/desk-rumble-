@@ -169,6 +169,9 @@ for (let i = 0; i < 32; i++) {
 let shake = 0,
   focus = new T.Vector3(),
   zoom = 1;
+export function knockCamera() {
+  shake = 0.26;
+}
 export function impact(p) {
   shake = p.id === 0 ? 0.12 : 0.044;
   for (let i = 0; i < 9; i++) {

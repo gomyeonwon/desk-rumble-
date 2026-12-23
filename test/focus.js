@@ -97,19 +97,19 @@ try {
         if (m.time <= 0) return requestAnimationFrame(run);
         const [p, q] = m.players;
         const press = (id) =>
-          document
-            .getElementById(id)
-            .dispatchEvent(
-              new PointerEvent("pointerdown", {
-                bubbles: true,
-                cancelable: true,
-              }),
-            );
+          document.getElementById(id).dispatchEvent(
+            new PointerEvent("pointerdown", {
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
         p.cd = 0.1;
         press("hit");
         const queued = !!m.pending;
         window.dispatchEvent(new Event("blur"));
         const cancelled = !m.pending;
+        m.release(q);
+        q.stun = q.cd = 0;
         q.at.set(p.x, 0.4, p.z - 1);
         m.grab(q, p);
         press("hit");

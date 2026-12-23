@@ -77,6 +77,7 @@ try {
   });
   await page.waitForSelector("#modal:not([hidden])");
   assert.equal(await page.locator("#title").textContent(), "VICTORY");
+  assert.match(await page.locator("#body").textContent(), /내 기록.*KO.*적중/);
   await tap("#ok");
   await page.waitForFunction(() => qa.match.live.length === 6);
   let memory = [];

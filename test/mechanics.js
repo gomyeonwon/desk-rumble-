@@ -92,4 +92,20 @@ function fixture() {
   for (let i = 0; i < 10; i++) m.step();
   assert(!m.pending && !p.hold);
 }
+{
+  const { m, p } = fixture();
+  // Keep the spinning book clear of randomly rotated props and fighters.
+  for (const t of m.all.slice(2)) m.world.removeBody(t.body);
+  m.all = m.players = m.players.slice(0, 2);
+  const item = m.add("book", 3, 0.32, 0);
+  const held = m.add("eraser", 0, 0.25, 0.35);
+  m.grab(p, held);
+  m.time = 5.5;
+  m.next = 30;
+  m.step();
+  assert(m.events.some(([kind]) => kind === "knock"));
+  assert(item.v.y > 4 && p.hold === held && p.v.y < 1);
+  m.step();
+  assert(!m.events.some(([kind]) => kind === "knock"));
+}
 console.log("mechanics passed");

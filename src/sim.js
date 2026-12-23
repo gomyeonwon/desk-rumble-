@@ -35,6 +35,7 @@ export class Match {
     this.world = new World({ gravity: new Vec3(0, -21, 0), allowSleep: true });
     this.time = 0;
     this.next = 4;
+    this.lastAction = 0;
     this.events = [];
     this.all = [];
     this.players = [];
@@ -45,8 +46,14 @@ export class Match {
     });
     this.floor.collisionFilterGroup = 2;
     this.world.addBody(this.floor);
+    // Keep YOU at the near edge but vary each bot's neighbours and loadout.
+    const slots = [1, 2, 3, 4, 5];
     for (let i = 0; i < 6; i++) {
-      let a = (i * Math.PI) / 3;
+      const slot =
+        i === 0
+          ? 0
+          : slots.splice(Math.floor(Math.random() * slots.length), 1)[0];
+      const a = (slot * Math.PI) / 3;
       this.players.push(
         this.add("toy", 5 * Math.sin(a), 0.55, 2.65 * Math.cos(a), i),
       );
@@ -224,6 +231,7 @@ export class Match {
     }
     let l = Math.hypot(x, z) || 1;
     k *= Math.min(1.15, 0.49 + this.time * 0.022);
+    if (damage > 0) this.lastAction = this.time;
     q.hp -= damage * (this.time < 12 ? 0.56 : 0.86);
     q.probe = null;
     q.stun = 0.22 + k * 0.028;
@@ -286,7 +294,7 @@ export class Match {
     let lift = -1;
     if (target) {
       const time = Math.max(0.1, (dist(p, target) - reach) / speed);
-      const lead = Math.min(0.22, time * 0.65);
+      const lead = Math.min(p.id || this.bot ? 0.115 : 0.22, time * 0.65);
       this.face(
         p,
         target.x - p.x + target.v.x * lead,
@@ -439,12 +447,20 @@ export class Match {
       p.az = dz / len;
       p.v.x = p.ax * 3.5;
       p.v.z = p.az * 3.5;
-      p.v.y = Math.max(p.v.y, 2.8);
+      const blocked = this.all.some(
+        (t) =>
+          !t.toy &&
+          !t.owner &&
+          t.body.mass > 2 &&
+          dist(p, t) < 2.05 &&
+          t.at.y < 1.4,
+      );
+      p.v.y = Math.max(p.v.y, blocked ? 5.6 : 2.8);
       p.think = 0.36;
     }
   }
   ai(p) {
-    p.think = rand(0.13, 0.3);
+    p.think = p.id === 1 ? rand(0.12, 0.23) : rand(0.13, 0.3);
     let q = nearest(
       p,
       this.live.filter((q) => q !== p && q !== p.hold && !q.owner),
@@ -454,7 +470,14 @@ export class Match {
     let d = dist(p, q),
       x = q.x - p.x,
       z = q.z - p.z;
-    if (p.id === 2 && d < 2.3 && !p.hold && d > 1.4 && this.time < 40) {
+    if (
+      p.id === 2 &&
+      d < 2.65 &&
+      !p.hold &&
+      d > 1.4 &&
+      this.time < 40 &&
+      (q.hold || p.cd > 0 || this.live.length > 2)
+    ) {
       const side = Math.sin(this.time * 2) > 0 ? 1 : -1;
       [x, z] = [-x * 0.6 - z * side, -z * 0.6 + x * side];
     }
@@ -462,7 +485,7 @@ export class Match {
       x += rand(-1.4, 1.4);
       z += rand(-1.4, 1.4);
     }
-    if (!p.hold && d > 1.65 && Math.random() < (p.id === 3 ? 0.57 : 0.2)) {
+    if (!p.hold && d > 1.65 && Math.random() < (p.id === 3 ? 0.39 : 0.2)) {
       let t = nearest(
         p,
         this.all.filter(
@@ -502,10 +525,10 @@ export class Match {
       this.face(p, q.x - p.x, q.z - p.z);
       this.grab(p);
     } else if (
-      d < (p.hold ? 2.1 : 1.46) &&
+      d < (p.hold ? (p.hold.kind === "pencil" ? 2.27 : 1.87) : 1.5) &&
       Math.random() < (p.id === 1 ? 0.76 : 0.61)
     ) {
-      if (!p.hold && Math.random() < (p.id === 4 ? 0.36 : 0.17))
+      if (!p.hold && Math.random() < (p.id === 4 ? 0.31 : 0.17))
         this.grab(p, q);
       else this.strike(p);
     }
@@ -524,10 +547,26 @@ export class Match {
   get radius() {
     return Math.max(0.2, 8 - (this.time - 45) * 0.32);
   }
+  // A knock under the desk frees blocked routes without launching a player.
+  knock() {
+    this.lastAction = this.time;
+    for (const p of this.all) {
+      if (p.toy || p.owner || p.dead || p.at.y > 1.6) continue;
+      const a = Math.atan2(p.z, p.x) + rand(-0.58, 0.58);
+      const speed = rand(3.5, 6.5);
+      p.body.wakeUp();
+      p.v.set(speed * Math.cos(a), rand(5, 7), speed * Math.sin(a));
+      p.body.angularVelocity.set(rand(-8, 8), 3, rand(-8, 8));
+      p.launch = null;
+      p.source = null;
+    }
+    this.events.push(["knock", this.players[0]]);
+  }
   step(input = { x: 0, z: 0 }) {
     if (this.done) return;
     this.events.length = 0;
     this.time += dt;
+    if (this.time - this.lastAction > 5.5) this.knock();
     // Alternating desk fan gusts give loose objects a sideways impulse.
     this.wind =
       this.night && this.time % 12 > 10.9
@@ -613,6 +652,7 @@ export class Match {
         p.link = null;
         p.rank = this.live.length + 1;
         this.world.removeBody(p.body);
+        this.lastAction = this.time;
         const killer = p.lastHit?.until >= this.time ? p.lastHit.by : null;
         if (killer) killer.kos++;
         this.events.push(["out", p, killer]);

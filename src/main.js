@@ -1,6 +1,15 @@
 import { Match, dt, names } from "./sim.js";
 import { colors } from "./art.js";
-import { draw, select, lighting, clear, impact, info, resize } from "./view.js";
+import {
+  draw,
+  select,
+  lighting,
+  clear,
+  knockCamera,
+  impact,
+  info,
+  resize,
+} from "./view.js";
 const $ = (id) => document.getElementById(id);
 let night = false,
   lastOut = -10,
@@ -200,6 +209,11 @@ addEventListener("pageshow", syncVisibility);
 addEventListener("pagehide", syncVisibility);
 function effects() {
   for (let [kind, p, source] of m.events) {
+    if (kind === "knock") {
+      knockCamera();
+      beep(90, 0.32, "triangle");
+      continue;
+    }
     if (kind === "out") {
       lastOut = m.time;
       $("feed").textContent = p.id
