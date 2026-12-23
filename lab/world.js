@@ -1,3 +1,4 @@
+import { terrain } from "./terrain.js";
 import {
   Body,
   Box,
@@ -58,6 +59,8 @@ class Rig {
     this.chest = make(0.52, null, x, 0.975, z);
     for (const s of [-1, 1])
       this.chest.addShape(new Sphere(0.315), new Vec3(0, 0.145 * s, 0));
+    for (const b of [this.base, this.chest])
+      b.position.y += lab.map.height(x, z);
     this.parts = [this.base, this.chest];
     for (const b of this.parts) {
       b.rig = this;
@@ -119,10 +122,21 @@ class Rig {
     }
   }
   jump() {
+    if (!this.active || this.lab.result) return;
+    if (this.anchor) {
+      const push = this.anchor.out.scale(-2.55);
+      push.y = 6.7;
+      for (const b of this.parts) b.applyImpulse(push.scale(b.mass));
+      this.anchor = null;
+      this.lastGround = -1;
+      this.climbing = this.lab.time + 0.32;
+      return;
+    }
     if (this.state === "upright") this.jumpBuffer = 0.12;
   }
   grab() {
-    if (this.load || this.state !== "upright") return;
+    if (this.lab.result || this.anchor || this.load || this.state !== "upright")
+      return;
     const facing = this.direction;
     if (this.chest.holder || !this.active) return;
     // A body can be carried or carry something, never both.
@@ -132,6 +146,7 @@ class Rig {
           b !== this.chest &&
           !b.holder &&
           !b.rig?.load &&
+          (!b.rig || (b.rig.active && !b.rig.anchor)) &&
           b.position.y > 0 &&
           b.position.vsub(this.chest.position).dot(facing) >= -0.05,
       )
@@ -145,11 +160,12 @@ class Rig {
     if (delta.length() > 1.65) return;
     target.holder = this;
     this.load = target;
+    this.grabTime = this.lab.time;
 
     this.reach = Math.max(0.82, Math.hypot(delta.x, delta.z));
     this.lift = delta.y;
   }
-  drop(throwing = false) {
+  drop(throwing = false, shove = false) {
     if (!this.load) return;
     const q = this.load;
 
@@ -157,8 +173,8 @@ class Rig {
     this.load = null;
     if (throwing) {
       // Equal and opposite impulses: heavier loads leave more slowly.
-      const push = this.direction.scale(4.4);
-      push.y = 2.55;
+      const push = this.direction.scale(shove ? 2.3 : 4.4);
+      push.y = shove ? 0.25 : 2.55;
       // Impulse across the connected masses, preserving a little pitch.
       if (q.rig) {
         q.rig.base.applyImpulse(push.scale(0.38));
@@ -167,11 +183,65 @@ class Rig {
       for (const b of this.parts) b.applyImpulse(push.scale(-b.mass / 1.1));
     }
   }
+  releaseAll() {
+    this.drop();
+    this.chest.holder?.drop();
+    this.jumpBuffer = 0;
+    this.anchor = null;
+  }
+  edge() {
+    const { lab, base } = this;
+    const edge = lab.map.boundary(base.position);
+    const dy = base.position.y - edge.point.y;
+    if (
+      !edge.inside &&
+      !this.used &&
+      !this.chest.holder &&
+      this.state === "upright" &&
+      edge.dist < 0.68 &&
+      dy < 0.18 &&
+      dy > -0.36 &&
+      base.velocity.y < 0
+    ) {
+      this.releaseAll();
+      this.used = true;
+      this.anchor = { ...edge, until: lab.time + 1.6 };
+    }
+    if (
+      this.anchor &&
+      (lab.time >= this.anchor.until || this.state !== "upright")
+    )
+      this.anchor = null;
+    if (
+      (!this.anchor && dy < -0.65 && !edge.inside) ||
+      base.position.y < -0.75
+    ) {
+      this.releaseAll();
+      this.out = true;
+      lab.world.removeConstraint(this.waist);
+      for (const b of this.parts) lab.world.removeBody(b);
+    }
+  }
   control({ x = 0, z = 0 } = {}) {
     const { lab, base, chest } = this;
     if (!this.active) return;
     const t = lab.time,
       age = t - this.since;
+    if (this.anchor) {
+      const { point, out } = this.anchor;
+      const target = point.vadd(out.scale(0.42));
+      target.y -= 0.1;
+      const pull = target
+        .vsub(base.position)
+        .scale(155)
+        .vsub(base.velocity.scale(20));
+      pull.y += 23.1;
+      base.applyForce(limit(pull, 80));
+      motor(base, 0, 0, this.yaw, 1, 9);
+      motor(chest, -out.x * 0.27, -out.z * 0.27, this.yaw, 1, 12);
+      this.grounded = false;
+      return;
+    }
     const contact = lab.world.contacts.some(
       (c) =>
         (c.bi === lab.desk && c.bj === base && c.ni.y > 0.65) ||
@@ -207,9 +277,11 @@ class Rig {
         -step * 10,
         step * 10,
       );
+    if (lab.trial && this.load && t - this.grabTime > 3) this.drop();
     if (this.load) {
       this.reach += (0.98 - this.reach) * 0.12;
-      this.lift += (0.04 - this.lift) * 0.095;
+      const carrying = lab.trial && this.load.rig;
+      this.lift += ((carrying ? 0.16 : 0.04) - this.lift) * 0.095;
       const offset = this.direction.scale(this.reach);
       offset.y = this.lift;
       const delta = chest.position.vadd(offset).vsub(this.load.position);
@@ -220,7 +292,8 @@ class Rig {
         const pull = delta
           .scale(128)
           .vadd(chest.velocity.vsub(this.load.velocity).scale(17));
-        pull.y += this.load.mass * 21;
+        pull.y +=
+          (this.load.mass + (carrying ? this.load.rig.base.mass : 0)) * 21;
         limit(pull, 54);
         this.load.applyForce(pull);
         base.applyForce(pull.scale(-0.7));
@@ -248,38 +321,41 @@ class Rig {
       (contact ? 1 : 0.14) * power * (chest.holder ? 0.38 : 1),
       force,
     );
-    base.applyForce(force);
+    if (contact) force.x += lab.map.slope(base.position.x) * 21 * 1.1 * power;
+    if (!(this.climbing > t)) base.applyForce(force);
     const leanX = dx * amount * 0.09 + force.x * 0.014,
       leanZ = dz * amount * 0.09 + force.z * 0.014;
     motor(base, leanX * 0.25, leanZ * 0.25, this.yaw, power, 9);
     motor(chest, leanX, leanZ, this.yaw, power, 12);
   }
   get active() {
-    return this.base.position.y > -5;
+    return !this.out && this.base.position.y > -5;
   }
 }
 
 export class Lab {
-  constructor(count = 1) {
+  constructor(count = 1, id = "desk") {
     if (![1, 2, 6].includes(count))
       throw new RangeError("unsupported rig count");
     this.time = 0;
     this.world = new World({ gravity: new Vec3(0, -21, 0) });
     this.world.solver.iterations = 10;
-    this.desk = make(0, new Box(new Vec3(7, 0.35, 4.25)), 0, -0.35, 0);
+    this.map = terrain(id);
+    this.trial = id !== "desk";
+    if (this.trial) {
+      this.desk = make(0, null, 0, 0, 0);
+      this.map.attach(this.desk);
+    } else this.desk = make(0, new Box(new Vec3(7, 0.35, 4.25)), 0, -0.35, 0);
     this.world.addBody(this.desk);
     this.supported = new Set();
     this.mug = make(1.7, new Box(new Vec3(0.48, 0.56, 0.48)), 1, 0.56, 0);
-    this.add(this.mug, 0.45);
-    this.rigs = [new Rig(this, -1.8, 0)];
-    if (count >= 2) {
-      this.mug.position.z = -1.65;
-      this.rigs.push(new Rig(this, 1.8, 0));
-    }
-    if (count === 6) {
-      for (const x of [-2.9, 2.9])
-        for (const z of [-1.8, 1.8]) this.rigs.push(new Rig(this, x, z));
-    }
+    if (!this.trial) {
+      this.add(this.mug, 0.45);
+      if (count >= 2) this.mug.position.z = -1.65;
+    } else this.mug.position.y = -10;
+    this.rigs = this.map.spawns
+      .slice(0, count)
+      .map(([x, z]) => new Rig(this, x, z));
   }
   add(b, friction) {
     this.world.addBody(b);
@@ -297,6 +373,7 @@ export class Lab {
     return j;
   }
   tick(input, others) {
+    if (this.result) return;
     this.time += step;
     this.supported.clear();
     for (const c of this.world.contacts) {
@@ -306,12 +383,31 @@ export class Lab {
     this.rigs[0].control(input);
     for (let i = 1; i < this.rigs.length; i++) {
       const r = this.rigs[i];
+      if (!r.active) continue;
+      if (!others && r.anchor && r.anchor.until - this.time < 0.9) r.jump();
       const pos = r.base.position;
       const a = this.time * 1.35 + i;
       const x = 2.6 * Math.cos(a) - pos.x,
-        z = 1.2 * Math.sin(2 * a) - pos.z;
+        z = this.map.lane * Math.sin(2 * a) - pos.z;
       r.control(others ? others[i - 1] : { x, z });
     }
     this.world.step(step);
+    if (this.trial) {
+      for (const r of this.rigs) if (!r.out) r.edge();
+      const alive = this.rigs.filter((r) => r.active);
+      if (!alive.length)
+        this.result = this.rigs.length === 1 ? "탈락" : "동반 탈락";
+      else if (this.time >= 45) this.result = "시간 종료";
+      else if (alive.length === 1 && this.rigs.length > 1) {
+        this.lastPair ??= this.time;
+        if (
+          this.time - this.lastPair > 0.9 &&
+          !alive[0].anchor &&
+          alive[0].grounded
+        )
+          this.result = this.rigs.indexOf(alive[0]) + 1 + "번 승리";
+      }
+      if (this.result) for (const r of alive) r.releaseAll();
+    }
   }
 }
