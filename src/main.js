@@ -1,3 +1,4 @@
+import { grabDelay } from "./action.js";
 import { targetFor } from "./ghosts.js";
 import { Match, dt, floorEnd, shrinkStart } from "./sim.js";
 import { animals, portrait } from "./animals.js";
@@ -126,7 +127,7 @@ function showHelp() {
   modal(
     "DESK RUMBLE",
     "HOW TO PLAY",
-    "조이스틱 / WASD  ·  이동\n짧게 / Space  ·  펀치 또는 휘두르기\n달리며 펀치 · 강타 / 점프 후 펀치 · 날아차기\n길게 / E  ·  잡기 또는 던지기\n점프 / J  ·  잡히면 버튼 두 번으로 탈출\n절벽에서 점프로 복귀 (연장 전 1회)\n금구슬 2.4초 지키기 · 777 충격파\n유령 · 가까이서 매달리면 이동 속도 절반",
+    "조이스틱 / WASD  ·  이동 및 조준\n액션 / Space 또는 E  ·  누르면 펀치, 꾹 잡기\n잡고 스틱 돌리기  ·  휘두르기\n액션 손 떼기  ·  스틱 방향으로 던지기\n달리며 펀치 · 강타 / 점프 후 펀치 · 날아차기\n점프 / J  ·  잡히면 두 번 눌러 탈출\n절벽에서 점프로 복귀 (축소 전 1회)\n금구슬 2.4초 계속 잡기 · 777 충격파\n유령 · 가까이서 액션으로 매달리기",
     m ? "계속하기" : "확인",
     closeDialog,
   );
@@ -146,10 +147,12 @@ $("audio").onclick = () => {
   $("audio").setAttribute("aria-pressed", sound);
   beep(780);
 };
-function action(grab) {
-  if (document.hidden || !m || frozen || lead > 0 || m.done) return;
-  m.command(grab);
-  effects();
+function direction() {
+  const key = (a, b) => Number(keys.has(a) || keys.has(b));
+  const x = joy.x + key("KeyD", "ArrowRight"),
+    z = joy.z + key("KeyS", "ArrowDown");
+  const l = Math.max(1, Math.hypot(x, z));
+  return { x: x / l, z: z / l };
 }
 // Gameplay uses Pointer Events. Suppress native double-tap zoom without debouncing taps.
 const preventZoom = (e) => {
@@ -158,55 +161,44 @@ const preventZoom = (e) => {
 addEventListener("dblclick", preventZoom, { capture: true });
 $("play").addEventListener("touchend", preventZoom, { passive: false });
 $("play").addEventListener("gesturestart", preventZoom, { passive: false });
-const holdMs = 320;
+$("hit").style.setProperty("--grab-delay", grabDelay + "s");
 let press = null;
 function cancelPress() {
-  if (press) clearTimeout(press.timer);
+  m?.endAction(undefined, true);
   press = null;
   $("hit").classList.remove("charging");
 }
-function finishPress(long) {
-  if (!press) return;
-  const start = press;
-  cancelPress();
-  const p = m?.players[0];
-  if (start.p === p && !p.owner && !p.dead && p.hold === start.held)
-    action(long);
+function beginPress(id) {
+  if (press !== null || !m || m.done || frozen || lead > 0 || document.hidden)
+    return;
+  m.pressAction(direction());
+  effects();
+  if (!m.action) return;
+  press = id;
+  $("hit").classList.add("charging");
+}
+function finishPress(id) {
+  if (press !== id) return;
+  press = null;
+  $("hit").classList.remove("charging");
+  m.endAction(direction());
+  effects();
 }
 $("hit").onpointerdown = (e) => {
   e.preventDefault();
-  if (
-    e.button !== 0 ||
-    press ||
-    !m ||
-    m.done ||
-    frozen ||
-    lead > 0 ||
-    document.hidden
-  )
-    return;
-  const p = m.players[0];
-  if (p.dead || p.owner) return action(true);
-  if (e.isTrusted) $("hit").setPointerCapture(e.pointerId);
-  press = {
-    p,
-    held: p.hold,
-    id: e.pointerId,
-    at: e.timeStamp,
-    timer: setTimeout(() => finishPress(true), holdMs),
-  };
-  $("hit").classList.add("charging");
+  if (e.button !== 0) return;
+  beginPress(e.pointerId);
+  if (e.isTrusted && press === e.pointerId)
+    $("hit").setPointerCapture(e.pointerId);
 };
-$("hit").onpointerup = (e) => {
-  if (press?.id === e.pointerId) finishPress(e.timeStamp - press.at >= holdMs);
-};
+$("hit").onpointerup = (e) => finishPress(e.pointerId);
 $("hit").onpointercancel = $("hit").onlostpointercapture = (e) => {
-  if (press?.id === e.pointerId) cancelPress();
+  if (press === e.pointerId) cancelPress();
 };
 $("hit").oncontextmenu = (e) => e.preventDefault();
 function jump() {
   if (!m || frozen || lead > 0 || document.hidden || m.done) return;
-  if (m.players[0].owner) return action(false);
+
   if (m.jump()) beep(680, 0.13);
 }
 $("jump").onpointerdown = (e) => {
@@ -254,10 +246,13 @@ addEventListener("keydown", (e) => {
   if (e.code === "KeyJ") jump();
   if (["Space", "KeyE"].includes(e.code)) {
     e.preventDefault();
-    action(e.code === "KeyE");
+    beginPress(e.code);
   }
 });
-addEventListener("keyup", (e) => keys.delete(e.code));
+addEventListener("keyup", (e) => {
+  keys.delete(e.code);
+  finishPress(e.code);
+});
 // Mobile browser chrome and transient focus changes must never open a dialog.
 addEventListener("blur", resetInput);
 function syncVisibility() {
@@ -371,7 +366,7 @@ function hud() {
       : "YOU";
   $("hit").classList.toggle(
     "wait",
-    p.dead ? !target : !p.owner && m.actionDelay(p, true) > 0,
+    p.dead ? !target : !!p.owner || (!m.action && m.actionDelay(p, false) > 0),
   );
   $("hit").classList.toggle("inRange", !!target);
   $("jump").classList.toggle("wait", !p.owner && !m.canJump(p));
@@ -383,12 +378,10 @@ function hud() {
     Math.floor(remaining / 60) +
     ":" +
     String(remaining % 60).padStart(2, "0");
-  $("tap").classList.toggle("wait", !!p.hold && p.cd > 0);
   $("jump").hidden = p.dead;
   $("hit").hidden = !!p.ledge;
-  if (p.ledge) cancelPress();
-  if (press && (p.owner || p.dead || p.stun > 0 || p.hold !== press.held))
-    cancelPress();
+  if (press !== null && !m.action) cancelPress();
+  if (p.hold) $("hit").classList.remove("charging");
   const escape = p.struggle ? "한 번 더" : "탈출 ×2";
   $("jump").textContent = p.ledge ? "오르기" : p.owner ? escape : "점프";
   $("tap").textContent = p.dead
@@ -398,9 +391,9 @@ function hud() {
         ? Math.ceil(p.cd) + "s"
         : "매달리기"
     : p.owner
-      ? escape
+      ? "잡혔다"
       : p.hold
-        ? "휘두르기"
+        ? "손 떼기"
         : m.moveType(p) === "kick"
           ? "날아차기"
           : m.moveType(p) === "rush"
@@ -415,9 +408,9 @@ function hud() {
           ? "지금!"
           : "더 가까이"
     : p.owner
-      ? ""
+      ? "점프 연타"
       : p.hold
-        ? "꾹 던지기"
+        ? "던지기"
         : "꾹 잡기";
   $("alert").textContent =
     lead > 0.38
@@ -445,12 +438,9 @@ function tick(t) {
     if (m && !m.done) {
       lead -= d;
       if (lead < 0) acc += d;
-      const key = (a, b) => Number(keys.has(a) || keys.has(b));
-      let x = joy.x + key("KeyD", "ArrowRight") - key("KeyA", "ArrowLeft"),
-        z = joy.z + key("KeyS", "ArrowDown") - key("KeyW", "ArrowUp");
-      let l = Math.max(1, Math.hypot(x, z));
+      const input = direction();
       while (acc >= dt && !m.done) {
-        m.step({ x: x / l, z: z / l });
+        m.step(input);
         effects();
         acc -= dt;
       }

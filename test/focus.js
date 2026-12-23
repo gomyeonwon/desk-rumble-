@@ -114,11 +114,14 @@ try {
         q.at.set(p.x, 0.4, p.z - 1);
         m.grab(q, p);
         press("hit");
+        const blocked = p.struggle === 0 && p.owner === q;
+        press("jump");
         const first = p.struggle === 1 && p.owner === q;
         press("jump");
         resolve({
           queued,
           cancelled,
+          blocked,
           first,
           escaped: !p.owner && !q.hold && p.body.collisionResponse,
         });

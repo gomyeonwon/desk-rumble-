@@ -48,15 +48,22 @@ try {
   await page.evaluate(() => {
     const m = qa.match,
       [p, q] = m.players;
-    p.cd = p.swing = 0;
+    // Reset both the launch and the struck fighter for the grounded hold.
+    p.cd = p.swing = p.stun = p.run = 0;
+    p.jumped = p.missed = false;
+    m.ragdoll(q, false);
+    q.stun = q.immune = 0;
+    q.dazed = false;
+    q.body.quaternion.set(0, 0, 0, 1);
+    q.body.angularVelocity.setZero();
     p.v.setZero();
     p.at.set(0, 0.37, 0);
     q.at.set(1, 0.37, 0);
     q.v.setZero();
     m.time = m.lastAction = 14;
-    m.next = 90;
+    m.next = m.lucky.next = 90;
   });
-  await page.keyboard.press("e");
+  await page.keyboard.down("e");
   await page.evaluate(() => window.advance(22));
   assert(
     await page.evaluate(
@@ -64,10 +71,10 @@ try {
     ),
   );
   await page.waitForFunction(
-    () => document.querySelector("#tap").textContent === "휘두르기",
+    () => document.querySelector("#tap").textContent === "손 떼기",
   );
   await page.screenshot({ path: "/tmp/lift9.jpg" });
-  await page.keyboard.press("e");
+  await page.keyboard.up("e");
   assert(await page.evaluate(() => !qa.match.players[0].hands));
   await page.evaluate(() => {
     qa.launch();
@@ -85,12 +92,12 @@ try {
     m.lucky.orb = m.add("lucky", p.x, 0.45, p.z - 0.45);
     for (const q of m.players) q.think = 100;
   });
-  await page.keyboard.press("e");
+  await page.keyboard.down("e");
   await page.evaluate(() => window.advance(88));
   await page.waitForSelector("#fortune:not([hidden])");
   await page.screenshot({ path: "/tmp/charge9.jpg" });
   await page.evaluate(() => {
-    window.advance(60);
+    window.advance(73);
     qa.match.lucky.spin.win = true;
     window.advance(75);
   });
@@ -101,6 +108,7 @@ try {
   await page.screenshot({ path: "/tmp/win9.jpg" });
   await page.evaluate(() => window.advance(80));
   assert(await page.evaluate(() => !qa.match.lucky.spin));
+  await page.keyboard.up("e");
   await page.evaluate(() => qa.launch());
   await page.waitForFunction(() => qa.match.time > 0);
   await page.evaluate(() => {

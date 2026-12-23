@@ -32,11 +32,6 @@ try {
   const session = await page.context().newCDPSession(page);
   const touch = (type, ...touchPoints) =>
     session.send("Input.dispatchTouchEvent", { type, touchPoints });
-  const hold = async () => {
-    await touch("touchStart", action);
-    await page.waitForTimeout(450);
-    await touch("touchEnd");
-  };
   const joy = { x: 131, y: 311, id: 1 },
     action = { x: 758, y: 322, id: 2 };
   await page.evaluate(() => {
@@ -84,21 +79,42 @@ try {
     p.v.setZero();
     m.add("eraser", 0.32, 0.2, 0);
   });
-  await hold();
-  assert.equal(
-    await page.evaluate(() => qa.match.players[0].hold?.kind),
-    "eraser",
-  );
-  await Promise.all([touch("touchStart", action), touch("touchEnd", action)]);
+  await touch("touchStart", action);
   assert(
-    await page.evaluate(
-      () =>
-        qa.match.players[0].cd > 0 &&
-        qa.match.players[0].hold?.kind === "eraser",
-    ),
+    await page.evaluate(() => qa.match.players[0].cd > 0 && !!qa.match.action),
   );
-  await hold();
-  assert(await page.evaluate(() => !qa.match.players[0].hold));
+  await page.waitForFunction(
+    () => qa.match.players[0].hold?.kind === "eraser",
+    null,
+    { timeout: 4000 },
+  );
+  await touch("touchStart", action, joy);
+  await page.waitForFunction(
+    () => qa.joy.x > 0.6 && qa.match.players[0].hold?.kind === "eraser",
+  );
+  await page.evaluate(() => {
+    window.loadToThrow = qa.match.players[0].hold;
+    window.throws = [];
+    const m = qa.match;
+    const release = m.release.bind(m);
+    m.release = (p, power, lift) => {
+      const q = p.hold;
+      release(p, power, lift);
+      if (q === window.loadToThrow)
+        window.throws.push([!!q.launch, q.v.x, qa.joy.x]);
+    };
+  });
+  await touch("touchEnd", action);
+  await page.waitForFunction(
+    () => !qa.match.players[0].hold && !qa.match.action,
+    null,
+    { timeout: 3000 },
+  );
+  const throws = await page.evaluate(() => window.throws);
+  assert.equal(throws.length, 1);
+  assert(throws[0][0] && throws[0][1] > 0 && throws[0][2] > 0.6);
+  await touch("touchEnd");
+  console.log("press, hold, aim with second finger, release passed");
   await page.waitForFunction(() => qa.match.canJump(qa.match.players[0]));
   await tap("#jump");
   await page.waitForFunction(() => qa.match.players[0].at.y > 0.7, null, {
