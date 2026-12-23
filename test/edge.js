@@ -53,7 +53,13 @@ for (const [x, z] of [
 }
 {
   const { m, p } = setup();
-  m.time = m.lastAction = 46;
+  m.time = m.lastAction = 29.98;
+  fall(m, p);
+  assert(p.ledge);
+}
+{
+  const { m, p } = setup();
+  m.time = m.lastAction = 30;
   m.next = 50;
   fall(m, p);
   run(m, 20);

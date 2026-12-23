@@ -1,4 +1,4 @@
-import { Match } from "../src/sim.js";
+import { floorEnd, Match } from "../src/sim.js";
 import assert from "node:assert/strict";
 const rounds = Number(process.argv[2] || 30);
 const seed = Number(process.argv[3] || 17);
@@ -90,7 +90,7 @@ try {
             samples.delete(p);
           }
         }
-        assert(m.time < 76);
+        assert(m.time < floorEnd + 4);
       }
       assert(m.players.reduce((sum, p) => sum + p.kos, 0) <= 6 - m.live.length);
       assert(m.players.every((p) => p.hits >= p.kos));

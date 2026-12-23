@@ -13,6 +13,8 @@ import {
 export const dt = 1 / 60,
   X = 7,
   Z = 4.25;
+export const shrinkStart = 30,
+  floorEnd = shrinkStart + 27;
 export const botSpeed = 1.55;
 const fanPeriod = 19;
 export const names = ["YOU", "BOLT", "DASH", "HEX", "TANK", "GLITCH"];
@@ -262,7 +264,7 @@ export class Match {
     if (!p.ledge) {
       if (
         p.saved ||
-        this.time >= 45 ||
+        this.time >= shrinkStart ||
         p.at.y > 0.06 ||
         p.at.y < -0.6 ||
         p.v.y >= 0
@@ -745,7 +747,10 @@ export class Match {
     p.az = z / l;
   }
   get scale() {
-    return Math.max(0, Math.min(1, (72 - this.time) / 27));
+    return Math.max(
+      0,
+      Math.min(1, (floorEnd - this.time) / (floorEnd - shrinkStart)),
+    );
   }
   get slopeTime() {
     return this.time % 16;

@@ -1,5 +1,5 @@
 // Exercise human input paths that the six-AI balance runner cannot reach.
-import { Match } from "../src/sim.js";
+import { floorEnd, Match } from "../src/sim.js";
 import assert from "node:assert/strict";
 let escapes = 0,
   attacks = 0,
@@ -25,7 +25,7 @@ for (let i = 0; i < rounds; i++) {
     const prevLink = p.link;
     m.step({ x: Math.sin(a), z: Math.cos(a) });
     if (prevLink) linked++;
-    assert(m.time < 76 && Number.isFinite(p.x + p.z));
+    assert(m.time < floorEnd + 4 && Number.isFinite(p.x + p.z));
     assert(!p.owner || p.owner.hold === p);
     assert(!p.hold || p.hold.owner === p);
     assert(!p.owner || !p.hold);

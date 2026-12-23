@@ -1,6 +1,6 @@
 // Use an identical list of seeds and alternating arenas for each revision.
 // Run with "node test/compare.js > games.csv" in each checkout.
-import { Match } from "../src/sim.js";
+import * as sim from "../src/sim.js";
 import assert from "node:assert/strict";
 const random = Math.random;
 try {
@@ -12,7 +12,7 @@ try {
     Math.random = () =>
       (state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 4294967296;
     const night = seed % 2 === 0;
-    const m = new Match(true, night);
+    const m = new sim.Match(true, night);
     let shrank = false,
       blasts = 0,
       orbs = 0,
@@ -38,7 +38,8 @@ try {
     };
     while (!m.done) {
       m.step();
-      assert(m.time < 76);
+      // Original 0.9.1 has no exported floorEnd.
+      assert(m.time < (sim.floorEnd ?? 72) + 4);
       if (m.scale < 1) shrank = true;
       for (const [type, p, by] of m.events) {
         if (type === "chime" && by === 960) {

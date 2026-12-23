@@ -1,5 +1,5 @@
 // Compare two tables under the same reproducible series of starting seeds.
-import { Match, names } from "../src/sim.js";
+import { floorEnd, Match, names } from "../src/sim.js";
 import assert from "node:assert/strict";
 const original = Math.random;
 const rounds = Number(process.argv[2] || 50);
@@ -35,7 +35,7 @@ try {
           if (p.at.y < -0.6) falls++;
           else breaks++;
         }
-        assert(m.time < 76);
+        assert(m.time < floorEnd + 4);
       }
       wins[names[m.winner?.id] || "draw"]++;
       elapsed += m.time;

@@ -1,5 +1,5 @@
 import { targetFor } from "./ghosts.js";
-import { Match, dt } from "./sim.js";
+import { Match, dt, floorEnd, shrinkStart } from "./sim.js";
 import { animals, portrait } from "./animals.js";
 import { colors } from "./art.js";
 import {
@@ -375,7 +375,7 @@ function hud() {
   );
   $("hit").classList.toggle("inRange", !!target);
   $("jump").classList.toggle("wait", !p.owner && !m.canJump(p));
-  const remaining = Math.max(0, Math.ceil(72 - m.time));
+  const remaining = Math.max(0, Math.ceil(floorEnd - m.time));
   $("clock").hidden = !!m.lucky.spin;
   $("wind").hidden ||= !!m.lucky.spin;
   $("clock").textContent =
@@ -424,7 +424,7 @@ function hud() {
       ? "READY"
       : lead > -0.45
         ? "GO!"
-        : m.time > 45 && m.time < 47
+        : m.time >= shrinkStart && m.time < shrinkStart + 2
           ? "책상 축소"
           : "";
 }

@@ -72,9 +72,11 @@ function lane(distance = 4) {
   run(1);
   assert(m.world.gravity.x < -4);
   m.time = m.lastAction = 30;
+  assert.equal(m.scale, 1);
   run(1);
   assert(m.world.gravity.x > 4);
-  m.time = m.lastAction = 58.5;
+  assert(m.scale < 1);
+  m.time = m.lastAction = 43.5;
   run(1);
   const half = m.floor.shapes[0].halfExtents;
   assert(Math.abs(half.x - X / 2) < 0.01 && Math.abs(half.z - Z / 2) < 0.01);
@@ -83,7 +85,7 @@ function lane(distance = 4) {
 }
 {
   const { m, run } = lane();
-  m.time = m.lastAction = 71.999;
+  m.time = m.lastAction = 56.999;
   for (const p of m.players) p.probe = null;
   m.next = 90;
   run(60);

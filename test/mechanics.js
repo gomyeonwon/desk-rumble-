@@ -61,7 +61,7 @@ function fixture() {
 }
 {
   const { m } = fixture();
-  m.time = 74.99;
+  m.time = 56.99;
   m.next = 90;
   m.step();
   assert(!m.done && !m.floor.world);

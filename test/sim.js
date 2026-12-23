@@ -1,4 +1,4 @@
-import { Match } from "../src/sim.js";
+import { floorEnd, Match } from "../src/sim.js";
 import assert from "node:assert/strict";
 for (let i = 0; i < Number(process.argv[2] || 12); i++) {
   const m = new Match(true, !!(i % 2));
@@ -10,7 +10,7 @@ for (let i = 0; i < Number(process.argv[2] || 12); i++) {
       assert(Number.isFinite(p.x + p.at.y + p.z));
       if (p.owner) assert(p.owner.hold === p && !p.hold && !p.owner.owner);
     }
-    assert(m.time < 76);
+    assert(m.time < floorEnd + 4);
     assert.equal(
       m.world.constraints.length,
       m.players.filter((p) => p.joints).length * 4 +

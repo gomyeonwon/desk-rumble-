@@ -1,3 +1,4 @@
+import { shrinkStart } from "./sim.js";
 import { marquee } from "./marquee.js";
 import * as T from "three";
 import { fighter, pose } from "./animals.js";
@@ -338,7 +339,7 @@ export function draw(m, skin, time, delta) {
     ring.position.set(me.x, 0.024, me.z);
     surface.visible = m.scale > 0;
     surface.scale.set(m.scale, 1, m.scale);
-    border.visible = m.time >= 45;
+    border.visible = m.time >= shrinkStart;
     platform.rotation.z = m.tilt;
     const rotation = platform.quaternion;
     accent *= Math.exp(-delta * 6);
