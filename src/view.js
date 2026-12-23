@@ -70,7 +70,22 @@ function simplify(root) {
     node.material = lightweight.get(m);
   });
 }
+// Measure the actual control gap once per layout, after the HUD is shown.
+// A half desk spans about 0.75 viewport heights in the near-corner view.
+// Keep another 0.18 for wings, camera lag and swings.
+let cornerFollow;
+function measureCornerFollow() {
+  const center = innerWidth / 2;
+  const rect = (id) => document.getElementById(id).getBoundingClientRect();
+  const gap = Math.min(
+    center - rect("stick").right,
+    rect("hit").left - center,
+    rect("jump").left - center,
+  );
+  return T.MathUtils.clamp(1 - (gap / innerHeight - 0.18) / 0.75, 0, 0.9);
+}
 export function resize(q = quality) {
+  cornerFollow = undefined;
   if (q > quality) q = quality;
   if (quality > 0.8 && q <= 0.8) simplify(scene);
   quality = q;
@@ -210,6 +225,7 @@ export function clear() {
   for (let a of views.values()) discard(a.root);
   views.clear();
   dust.forEach((o) => (o.visible = false));
+  cornerFollow = undefined;
   focus.set(0, 0, 0);
   zoom = 1;
   accent = 0;
@@ -357,16 +373,27 @@ export function draw(m, skin, time, delta) {
     );
     const closeness = Math.min(1, Math.max(0, 1 - span / 11));
     const rescue = me.ledge || me.climb;
+    // Only pull toward the player near the two lower control clusters.
+    if (!rescue && !me.dead) cornerFollow ??= measureCornerFollow();
+    const corner =
+      cam.aspect >= 1 && !rescue && cornerFollow
+        ? T.MathUtils.smoothstep(target.z, -1.5, 2.4) *
+          T.MathUtils.smoothstep(Math.abs(target.x), 1, 5)
+        : 0;
     focus.lerp(
       new T.Vector3(
-        target.x * (rescue ? 0.72 : 0.13 + closeness * 0.45),
+        target.x *
+          (rescue
+            ? 0.72
+            : Math.max(0.13 + closeness * 0.45, corner * (cornerFollow ?? 0))),
         0.21,
-        target.z * (rescue ? 0.72 : 0.14 + closeness * 0.36),
+        target.z *
+          (rescue ? 0.72 : Math.max(0.14 + closeness * 0.36, corner * 0.4)),
       ).applyQuaternion(rotation),
-      1 - Math.exp(-delta * 4),
+      1 - Math.exp(-delta * (4 + 3 * corner)),
     );
     zoom +=
-      (1 - closeness * 0.24 - (rescue ? 0.1 : 0) - zoom) *
+      (1 + corner * 0.12 - closeness * 0.24 - (rescue ? 0.1 : 0) - zoom) *
       (1 - Math.exp(-delta * 2));
     const far =
       Math.max(15.6, 26 / Math.max(cam.aspect, 0.6)) *
