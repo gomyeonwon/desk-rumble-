@@ -37,7 +37,12 @@ function measure(current) {
   for (let i = 1; i <= 60; i++) {
     advance(go);
     if (b.velocity.x >= 1.8) start ??= i;
-    if (current) lean = Math.max(lean, p.tilt);
+    const tilt = current
+      ? p.tilt
+      : Math.acos(
+          Math.min(1, 1 - 2 * (b.quaternion.x ** 2 + b.quaternion.z ** 2)),
+        );
+    lean = Math.max(lean, tilt);
   }
   const distance = b.position.x - x;
   for (let i = 1; i <= 38; i++) {
@@ -72,8 +77,8 @@ function measure(current) {
 const old = measure(false),
   now = measure(true);
 console.table({ old, now });
-assert(now.distance > 1.9 && now.distance < 2.5 && now.to1_8ms <= 200);
-assert(now.reverseMs <= 180 && now.slide > 0.06 && now.slide < 0.45);
+assert(now.distance > 1.9 && now.distance < 2.5 && now.to1_8ms <= 120);
+assert(now.reverseMs <= 105 && now.slide > old.slide && now.slide < 0.45);
 assert(now.jump > 0.85 && now.jump < 1.15 && now.lean > 3);
 {
   const { m, r, run } = rig();

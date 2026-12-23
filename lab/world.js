@@ -234,13 +234,16 @@ class Rig {
       this.lastGround = -1;
     }
     this.jumpBuffer = Math.max(0, this.jumpBuffer - step);
-    const speed = 2.45 * amount;
+    const speed = 2.35 * amount;
     const error = new Vec3(
       dx * speed - base.velocity.x,
       0,
       dz * speed - base.velocity.z,
     );
-    const force = limit(error.scale(13), 23);
+    // Keep the first step responsive. Braking or carrying weight uses the
+    // softer motor so that momentum is still evident after release.
+    const driving = amount > 0 && !this.load;
+    const force = limit(error.scale(driving ? 16 : 13), driving ? 31 : 23);
     force.scale(
       (contact ? 1 : 0.14) * power * (chest.holder ? 0.38 : 1),
       force,
