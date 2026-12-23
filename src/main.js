@@ -254,7 +254,7 @@ function hud() {
   const p = m.players[0];
   $("left").textContent = m.live.length + "/6";
   $("feed").hidden = m.time - lastOut > 2;
-  $("wind").hidden = !m.night || m.time % 12 < 9.6;
+  $("wind").hidden = !m.fanWarning;
   $("wind").textContent = m.wind
     ? m.wind < 0
       ? "◀◀  FAN"

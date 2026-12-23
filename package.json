@@ -1,9 +1,9 @@
 {
   "name": "desk-rumble",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "",
   "scripts": {
-    "test": "node test/mechanics.js && node test/scoring.js && node test/range.js && node test/sim.js && node test/combat.js 1 51",
+    "test": "node test/mechanics.js && node test/tempo.js && node test/scoring.js && node test/range.js && node test/sim.js && node test/combat.js 1 51",
     "build": "node build.js",
     "qa": "node test/browser.js",
     "stage": "npm run build && mkdir -p public/play && cp -R dist/. public/play/",

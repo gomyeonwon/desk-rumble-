@@ -1,5 +1,5 @@
 // Fixed shooting lane, both standing and crossing targets.
-import { Match } from "../src/sim.js";
+import { Match, botSpeed } from "../src/sim.js";
 import assert from "node:assert/strict";
 const original = Math.random;
 let state = 315;
@@ -21,7 +21,7 @@ try {
         q.at.set(p.x + distance, 0.37, 0);
         q.think = 100;
         q.az = lateral;
-        q.v.z = lateral * 3.05;
+        q.v.z = lateral * botSpeed;
         m.face(p, 1, 0);
         const item = m.add(kind, p.x + 0.4, 0.6, 0);
         m.grab(p, item);

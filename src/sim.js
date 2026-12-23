@@ -11,6 +11,8 @@ import {
 export const dt = 1 / 60,
   X = 7,
   Z = 4.25;
+export const botSpeed = 1.55;
+const fanPeriod = 19;
 export const names = ["YOU", "BOLT", "DASH", "HEX", "TANK", "GLITCH"];
 // half extents, mass, friction, bounce
 export const specs = {
@@ -34,7 +36,7 @@ export class Match {
     this.bot = bot;
     this.world = new World({ gravity: new Vec3(0, -21, 0), allowSleep: true });
     this.time = 0;
-    this.next = 4;
+    this.next = 7;
     this.lastAction = 0;
     this.events = [];
     this.all = [];
@@ -88,14 +90,15 @@ export class Match {
       body.addShape(w === h ? new Sphere(w) : new Box(new Vec3(w, h, d)));
       body.quaternion.setFromEuler(0, rand(-3, 3), 0);
     }
-    this.world.addContactMaterial(
-      new ContactMaterial(body.material, this.floor.material, {
-        friction: this.night ? f * 0.55 : f,
-        restitution: b,
-      }),
-    );
+    const ground = new ContactMaterial(body.material, this.floor.material, {
+      friction: this.night ? f * 0.55 : f,
+      restitution: b,
+    });
+    this.world.addContactMaterial(ground);
     this.world.addBody(body);
     const p = {
+      ground,
+      slideFriction: ground.friction,
       body,
       kind,
       id,
@@ -230,9 +233,9 @@ export class Match {
       } else q.lastHit = null;
     }
     let l = Math.hypot(x, z) || 1;
-    k *= Math.min(1.15, 0.49 + this.time * 0.022);
+    k *= Math.min(1.15, 0.38 + this.time * 0.011);
     if (damage > 0) this.lastAction = this.time;
-    q.hp -= damage * (this.time < 12 ? 0.56 : 0.86);
+    q.hp -= damage * (this.time < 22 ? 0.38 : 0.66);
     q.probe = null;
     q.stun = 0.22 + k * 0.028;
     q.immune = 0.32;
@@ -373,7 +376,7 @@ export class Match {
     if (p.hold?.toy) return this.release(p, 7.3);
     // Heavy props trade recovery time for knockback. A pencil has more reach.
     const mass = p.hold?.body.mass || 0;
-    p.cd = p.hold ? 0.64 + 0.16 * mass : 0.53;
+    p.cd = p.hold ? 0.98 + 0.18 * mass : 0.85;
     p.swing = 0.24;
     const range = p.hold ? (p.hold.kind === "pencil" ? 2.34 : 1.92) : 1.57;
     let targets = this.all.filter(
@@ -381,6 +384,7 @@ export class Match {
         !q.dead &&
         !q.owner &&
         q !== p &&
+        !(q.toy && q.immune > 0) &&
         dist(p, q) < range &&
         Math.abs(p.at.y - q.at.y) < 1.5,
     );
@@ -460,7 +464,7 @@ export class Match {
     }
   }
   ai(p) {
-    p.think = p.id === 1 ? rand(0.12, 0.23) : rand(0.13, 0.3);
+    p.think = p.id === 1 ? rand(0.24, 0.38) : rand(0.28, 0.5);
     let q = nearest(
       p,
       this.live.filter((q) => q !== p && q !== p.hold && !q.owner),
@@ -485,7 +489,7 @@ export class Match {
       x += rand(-1.4, 1.4);
       z += rand(-1.4, 1.4);
     }
-    if (!p.hold && d > 1.65 && Math.random() < (p.id === 3 ? 0.39 : 0.2)) {
+    if (!p.hold && d > 1.65 && Math.random() < (p.id === 3 ? 0.68 : 0.32)) {
       let t = nearest(
         p,
         this.all.filter(
@@ -514,13 +518,13 @@ export class Match {
       x = Math.abs(p.x) > 4 ? Math.sign(p.x) : 0;
       z = Math.sign(p.z) || 1;
       this.face(p, x, z);
-      if (p.grip < 0.88) this.strike(p);
+      if (p.grip < 0.36) this.strike(p);
     } else if (
       p.hold &&
-      p.grip < 6.78 &&
+      p.grip < 6.45 &&
       d > 2 &&
       d < 5 &&
-      Math.random() < 0.42
+      Math.random() < 0.72
     ) {
       this.face(p, q.x - p.x, q.z - p.z);
       this.grab(p);
@@ -531,6 +535,15 @@ export class Match {
       if (!p.hold && Math.random() < (p.id === 4 ? 0.31 : 0.17))
         this.grab(p, q);
       else this.strike(p);
+    }
+    // Create space after a swing. A carrier backs up to line up a throw.
+    if (
+      !p.hold?.toy &&
+      d < (p.hold ? 2.5 : 2) &&
+      (p.cd > 0.2 || (p.hold && p.grip > 6.45))
+    ) {
+      x = p.x - q.x;
+      z = p.z - q.z;
     }
     if (
       Math.abs(p.x) > X - 1 ||
@@ -562,6 +575,9 @@ export class Match {
     }
     this.events.push(["knock", this.players[0]]);
   }
+  get fanWarning() {
+    return this.night && this.time % fanPeriod >= fanPeriod - 2.4;
+  }
   step(input = { x: 0, z: 0 }) {
     if (this.done) return;
     this.events.length = 0;
@@ -569,8 +585,8 @@ export class Match {
     if (this.time - this.lastAction > 5.5) this.knock();
     // Alternating desk fan gusts give loose objects a sideways impulse.
     this.wind =
-      this.night && this.time % 12 > 10.9
-        ? Math.floor(this.time / 12) % 2
+      this.night && this.time % fanPeriod > fanPeriod - 1.1
+        ? Math.floor(this.time / fanPeriod) % 2
           ? 1
           : -1
         : 0;
@@ -582,13 +598,14 @@ export class Match {
           this.wind * (q.toy ? 3.7 : Math.min(5, q.body.mass * 12));
       }
     if (this.time > this.next) {
-      this.next += this.time < 16 ? 4 : 2.35;
+      const dropAt = this.next;
+      this.next += dropAt < 28 ? 7 : 4;
       const t = pick(this.live),
         q = this.add(
-          this.time >= 12 && this.time < 14
+          dropAt === 21
             ? "duck"
             : pick(
-                this.time < 12
+                dropAt < 21
                   ? ["eraser", "pencil", "ball", "phone"]
                   : ["duck", "book", "orange", "duck", "mug"],
               ),
@@ -677,7 +694,7 @@ export class Match {
       if (p.swing <= 0) this.face(p, p.ax, p.az);
       if (!p.id && this.pending && p.cd <= 0) this.command(this.pending.grab);
       const speed =
-        (p.id || this.bot ? 3.05 : 4.35) *
+        (p.id || this.bot ? botSpeed : 2.35) *
         (p.hold?.toy ? 0.72 : 1) *
         (this.players[0].link === p ? 0.78 : 1);
       const belowEdge =
@@ -707,6 +724,10 @@ export class Match {
       }
     }
     this.all = this.all.filter((p) => p.toy || !p.dead);
+    // Cannon limits friction per tangent. Keep walking friction low so diagonal
+    // inputs work even at low speed, but retain full drag during knockdowns.
+    for (const p of this.live)
+      p.ground.friction = p.stun > 0 ? p.slideFriction : 0.001;
     this.world.step(dt);
     if (this.live.length <= 1 || this.time >= 75) {
       this.done = true;

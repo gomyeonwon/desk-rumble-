@@ -28,8 +28,8 @@ function fixture() {
   m.grab(p);
   assert.equal(p.hold, pencil);
   m.strike(p);
-  assert(Math.abs(q.hp - 85.3952) < 1e-6);
-  for (let i = 0; i < 44; i++) m.step();
+  assert(Math.abs(q.hp - 90.0896) < 1e-6);
+  for (let i = 0; i < 64; i++) m.step();
   m.grab(p);
   assert(!p.hold && pencil.v.length() > 6);
 }
