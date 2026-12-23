@@ -49,6 +49,27 @@ try {
   );
   await touch("touchEnd");
   await page.waitForFunction(() => qa.joy.x === 0);
+  // Isolate one stationary prop so gesture assertions do not race nearby bots.
+  await page.evaluate(() => {
+    const m = qa.match,
+      p = m.players[0];
+    for (const q of m.players.slice(1)) {
+      q.think = 30;
+      q.ax = q.az = 0;
+      q.v.setZero();
+    }
+    p.at.set(0, 0.38, 0);
+    p.cd = p.stun = 0;
+    p.v.setZero();
+    m.add("eraser", 0.32, 0.2, 0);
+  });
+  await tap("#grab");
+  assert.equal(
+    await page.evaluate(() => qa.match.players[0].hold?.kind),
+    "eraser",
+  );
+  await tap("#grab");
+  assert(await page.evaluate(() => !qa.match.players[0].hold));
   await tap("#pause");
   await tap("#ok");
   await page.evaluate(() => {

@@ -194,8 +194,8 @@ export class Match {
     if (q.dead || q.owner) return;
     this.release(q);
     let l = Math.hypot(x, z) || 1;
-    k *= Math.min(1.15, 0.66 + this.time * 0.017);
-    q.hp -= damage * (this.time < 12 ? 0.8 : 1);
+    k *= Math.min(1.15, 0.49 + this.time * 0.022);
+    q.hp -= damage * (this.time < 12 ? 0.56 : 0.86);
     q.stun = 0.22 + k * 0.028;
     q.immune = 0.32;
     q.body.fixedRotation = false;
@@ -271,9 +271,11 @@ export class Match {
   strike(p) {
     if (p.dead || p.owner || p.stun > 0 || p.cd > 0) return;
     if (p.hold?.toy) return this.release(p, 7.3);
-    p.cd = 0.58;
+    // Heavy props trade recovery time for knockback. A pencil has more reach.
+    const mass = p.hold?.body.mass || 0;
+    p.cd = p.hold ? 0.64 + 0.16 * mass : 0.53;
     p.swing = 0.24;
-    let range = p.hold ? 2.3 : 1.57;
+    const range = p.hold ? (p.hold.kind === "pencil" ? 2.34 : 1.92) : 1.57;
     let targets = this.all.filter(
       (q) =>
         !q.dead &&
@@ -291,7 +293,14 @@ export class Match {
       let x = q.x - p.x,
         z = q.z - p.z;
       if (x * p.dx + z * p.dz < -0.1) continue;
-      if (q.toy) this.hit(q, x, z, p.hold ? 7 : 4.45, p.hold ? 29 : 17);
+      if (q.toy)
+        this.hit(
+          q,
+          x,
+          z,
+          p.hold ? 5.45 + mass : 4.45,
+          p.hold ? 25 + mass * 3 : 17,
+        );
       else {
         q.body.wakeUp();
         q.v.set(p.dx * 8, 3, p.dz * 8);
@@ -322,15 +331,15 @@ export class Match {
     let d = dist(p, q),
       x = q.x - p.x,
       z = q.z - p.z;
-    if (p.id === 2 && d < 2.3 && d > 1.4 && this.time < 40) {
-      x = -x;
-      z = -z;
+    if (p.id === 2 && d < 2.3 && !p.hold && d > 1.4 && this.time < 40) {
+      const side = Math.sin(this.time * 2) > 0 ? 1 : -1;
+      [x, z] = [-x * 0.6 - z * side, -z * 0.6 + x * side];
     }
     if (p.id === 5 && d > 1.8) {
       x += rand(-1.4, 1.4);
       z += rand(-1.4, 1.4);
     }
-    if (!p.hold && d > 1.65 && (p.id === 3 || Math.random() < 0.16)) {
+    if (!p.hold && d > 1.65 && Math.random() < (p.id === 3 ? 0.57 : 0.2)) {
       let t = nearest(
         p,
         this.all.filter(
@@ -350,7 +359,6 @@ export class Match {
       }
     }
     if (p.hold?.toy) {
-      let t = p.hold;
       x = Math.abs(p.x) > 4 ? Math.sign(p.x) : 0;
       z = Math.sign(p.z) || 1;
       this.face(p, x, z);
@@ -362,7 +370,7 @@ export class Match {
       d < (p.hold ? 2.1 : 1.46) &&
       Math.random() < (p.id === 1 ? 0.76 : 0.61)
     ) {
-      if (!p.hold && Math.random() < (p.id === 4 ? 0.46 : 0.17))
+      if (!p.hold && Math.random() < (p.id === 4 ? 0.36 : 0.17))
         this.grab(p, q);
       else this.strike(p);
     }
