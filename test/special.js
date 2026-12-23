@@ -100,7 +100,44 @@ try {
   assert(await page.evaluate(() => !!qa.match.lucky.spin.origin));
   await page.screenshot({ path: "/tmp/win9.jpg" });
   await page.evaluate(() => window.advance(80));
-  await page.waitForFunction(() => document.querySelector("#fortune").hidden);
+  assert(await page.evaluate(() => !qa.match.lucky.spin));
+  await page.evaluate(() => qa.launch());
+  await page.waitForFunction(() => qa.match.time > 0);
+  await page.evaluate(() => {
+    const m = qa.match;
+    const step = m.step.bind(m);
+    window.advance = (n) => {
+      for (let i = 0; i < n; i++) step();
+    };
+    m.step = () => {};
+    for (const q of m.players) q.think = 100;
+    m.players[0].at.set(-1, -1, 0);
+    m.players[1].at.set(0.65, 0.38, 0);
+    m.players[2].at.set(3, -1, 1);
+    m.players[3].at.set(-3, -1, 1);
+    window.advance(5);
+  });
+  await page.waitForSelector("#hit.inRange");
+  await page.locator("#hit").tap();
+  await page.evaluate(() => window.advance(22));
+  await page.waitForFunction(
+    () => document.querySelector("#tap").textContent === "매달림",
+  );
+  assert(
+    await page.evaluate(
+      () =>
+        qa.match.players[0].link === qa.match.players[1] &&
+        qa.match.players[2].at.y > 0,
+    ),
+  );
+  await page.screenshot({ path: "/tmp/ghost9.jpg" });
+  await page.evaluate(() => window.advance(80));
+  assert(
+    await page.evaluate(
+      () => !qa.match.players[0].link && !qa.match.players[1].haunt,
+    ),
+  );
+  console.log("three ghosts, touch attach and release OK");
   await page.locator("#help").tap();
   assert(
     await page.evaluate(

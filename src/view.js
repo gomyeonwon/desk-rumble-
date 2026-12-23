@@ -349,7 +349,7 @@ export function draw(m, skin, time, delta) {
         o.rotation.x += delta * 12;
         if (o.position.y < 0) o.visible = false;
       }
-    const target = me;
+    const target = me.link || me;
     const span = Math.max(
       0,
       ...live.map((q) => Math.hypot(q.x - target.x, q.z - target.z)),
@@ -386,7 +386,7 @@ export function draw(m, skin, time, delta) {
         y: ((1 - v.y) * innerHeight) / 2,
       };
     });
-    pointer.hidden = me.hold?.kind === "lucky";
+    pointer.hidden = me.hold?.kind === "lucky" || !!me.link;
     const uv = new T.Vector3(
       me.x,
       Math.max(me.at.y, me.hold?.at.y ?? me.at.y) + 1.65,

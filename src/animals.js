@@ -33,8 +33,7 @@ export function fighter(parent, skin) {
 export function pose(a, p, time, delta) {
   const { root: o, skin } = a,
     mat = o.material;
-  o.visible = !p.dead || !p.id;
-  if (!o.visible) return;
+  o.visible = true;
   const loose = p.owner || p.stun > 0;
   const run = Math.min(1, Math.hypot(p.v.x, p.v.z) * 0.5);
   if (!loose && Math.abs(p.dx) > 0.28)
@@ -42,8 +41,8 @@ export function pose(a, p, time, delta) {
   mat.map.repeat.x = a.flip ? -1 : 1;
   mat.map.offset.x = a.flip ? 1 : 0;
   if (p.dead) {
-    mat.opacity = 0.53;
-    mat.color.set(0x99efff);
+    mat.opacity = p.link ? 0.88 : p.id ? 0.68 : 0.8;
+    mat.color.set(p.link ? 0xffffff : 0x94ecff);
     mat.depthWrite = false;
   }
   const step = Math.sin(p.stride * 1.5) * run;
@@ -60,7 +59,9 @@ export function pose(a, p, time, delta) {
   const width = widths[skin],
     img = mat.map.image;
   const height = img ? (width * img.height) / img.width : 1.1;
-  o.scale.set(width, height, 1);
+  const scale = p.dead ? (p.link ? 0.68 : 0.78) : 1;
+  if (p.link) mat.rotation = p.side * (0.44 + Math.sin(time * 9) * 0.21);
+  o.scale.set(width * scale, height * scale, 1);
   o.position.y += loose
     ? 0.12
     : 0.26 + Math.abs(step) * 0.11 + Math.sin(time * 3 + p.id) * 0.035;

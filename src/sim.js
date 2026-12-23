@@ -1,3 +1,4 @@
+import { attach, detach, drift } from "./ghosts.js";
 import { Lucky } from "./lucky.js";
 import {
   PointToPointConstraint,
@@ -280,6 +281,7 @@ export class Match {
       this.release(p);
       this.ragdoll(p, false);
       if (!p.id) this.pending = null;
+      if (p.haunt) detach(this, p.haunt);
       p.saved = true;
       p.jumped = p.missed = p.dazed = false;
       p.run = 0;
@@ -352,6 +354,7 @@ export class Match {
     const p = this.players[0];
     this.pending = null;
     if (this.done || this.bot || p.ledge) return;
+    if (p.dead) return attach(this, p);
     if (p.owner) {
       if (++p.struggle === 2) {
         const holder = p.owner;
@@ -369,7 +372,6 @@ export class Match {
         this.pending = {
           grab,
           held: p.hold,
-          ghost: p.dead,
           until: this.time + 0.16,
         };
       return;
@@ -418,19 +420,7 @@ export class Match {
   }
   grab(p, target) {
     if (p.ledge || target?.ledge) return;
-    if (p.dead) {
-      if (p.cd <= 0 && !p.link) {
-        p.link = nearest(
-          p,
-          this.live.filter((q) => dist(p, q) < 1.9),
-        );
-        if (p.link) {
-          p.cd = 6;
-          p.hang = 1.5;
-        }
-      }
-      return;
-    }
+    if (p.dead) return attach(this, p);
     if (p.owner || this.actionDelay(p, true) > 0) return;
     if (p.hold) {
       if (!p.hold.toy) return this.throwProp(p);
@@ -490,6 +480,7 @@ export class Match {
       });
     }
     p.hold = q;
+    if (q.haunt) detach(this, q.haunt);
     q.owner = p;
     if (q.kind === "lucky") q.since = this.time;
     q.climb = null;
@@ -592,14 +583,21 @@ export class Match {
     const last = p.probe;
     if (
       !last ||
-      Math.hypot(p.x - last.x, p.z - last.z) > 0.5 ||
+      Math.hypot(p.x - last.x, p.z - last.z) >
+        0.5 * (1 - (p.haunt?.slow ?? 0)) ||
       p.hold ||
       p.swing > 0
     ) {
       p.probe = { x: p.x, z: p.z, time: this.time };
     } else if (this.time - last.time > 0.74) {
       p.probe = null;
-      const side = p.id % 2 === 0 ? 1 : -1;
+      // A second blocked escape near the same spot calls for a higher jump.
+      const retry =
+        p.escape &&
+        this.time - p.escape.time < 1.95 &&
+        Math.hypot(p.x - p.escape.x, p.z - p.escape.z) < 0.6;
+      p.escape = { x: p.x, z: p.z, time: this.time };
+      const side = (p.id % 2 === 0 ? 1 : -1) * (retry ? -1 : 1);
       let dx = -side * p.az,
         dz = side * p.ax;
       if (Math.abs(p.x) > X - 1 || Math.abs(p.z) > Z - 0.8) {
@@ -621,7 +619,15 @@ export class Match {
       );
       const blocked =
         barriers.length >= 2 || barriers.some((t) => t.body.mass > 2);
-      p.v.y = Math.max(p.v.y, blocked ? 6.4 : 4.2);
+      if (retry) {
+        for (const prop of barriers) {
+          prop.body.wakeUp();
+          prop.v.y = Math.max(prop.v.y, 4.6);
+          prop.v.x += (prop.x - p.x) * 2;
+          prop.v.z += (prop.z - p.z) * 2;
+        }
+      }
+      p.v.y = Math.max(p.v.y, retry ? 7 : blocked ? 6.4 : 4.2);
       p.think = 0.36;
     }
   }
@@ -841,28 +847,18 @@ export class Match {
       p.swing -= dt;
       p.immune -= dt;
       if (!p.id && this.pending) {
-        const { grab, held, ghost, until } = this.pending;
+        const { held, until } = this.pending;
         if (
           p.owner ||
           p.hold !== held ||
-          p.dead !== ghost ||
+          p.dead ||
           this.time > until ||
           p.at.y < -0.6
         )
           this.pending = null;
-        else if (p.dead && p.cd <= 0) this.command(grab);
       }
       if (p.dead) {
-        if (p.link && (p.link.dead || (p.hang -= dt) < 0)) p.link = null;
-        if (p.link) {
-          p.at.copy(p.link.at);
-          p.at.y += 1.14;
-        } else if (!p.id) {
-          p.at.x = Math.max(-X, Math.min(X, p.x + input.x * dt * 5));
-          p.at.z = Math.max(-Z, Math.min(Z, p.z + input.z * dt * 5));
-          p.at.y = 1;
-          this.face(p, input.x, input.z);
-        }
+        drift(this, p, input, dt);
         continue;
       }
       if (p.owner) continue;
@@ -872,7 +868,9 @@ export class Match {
         this.ragdoll(p, false);
         this.release(p);
         p.dead = true;
-        p.stun = p.cd = 0;
+        if (p.haunt) detach(this, p.haunt);
+        p.swing = p.stun = 0;
+        p.cd = p.id || this.bot ? 2 + p.id * 0.42 : 0;
         p.v.setZero();
         p.link = null;
         p.rank = this.live.length + 1;
@@ -908,7 +906,7 @@ export class Match {
       const speed =
         (p.id || this.bot ? botSpeed : 2.35) *
         (p.hold?.toy ? 0.72 : 1) *
-        (this.players[0].link === p ? 0.78 : 1);
+        (1 - (p.haunt?.slow ?? 0));
       const belowEdge =
         p.at.y < 0.14 &&
         (Math.abs(p.x) > X * this.scale || Math.abs(p.z) > Z * this.scale);

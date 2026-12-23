@@ -1,3 +1,4 @@
+import { targetFor } from "./ghosts.js";
 import { chargeTime, stops, blastRadius } from "./lucky.js";
 import { animals } from "./animals.js";
 const panel = document.getElementById("fortune");
@@ -228,9 +229,81 @@ function fireworks(o, age, w, h, unit) {
   }
   ctx.restore();
 }
+function ghostEffects(m, project, unit) {
+  const me = m.players[0],
+    target = targetFor(m, me);
+  if (target) {
+    const o = project(target.at);
+    ctx.save();
+    ctx.setLineDash([7, 5]);
+    ctx.lineDashOffset = -m.time * 22;
+    circle(o.x, o.y - 8 * unit, 30 * unit, "#85ffff", 3);
+    ctx.restore();
+  }
+  for (const g of m.players) {
+    if (!g.dead || g.at.y < 0) continue;
+    const a = project({ x: g.x, y: g.at.y + 0.26, z: g.z });
+    const color = g.id ? "#8dfaff" : "#dcff58";
+    ctx.save();
+    ctx.translate(a.x, a.y);
+    ctx.scale(unit, unit);
+    ctx.lineCap = "round";
+    if (g.link) {
+      const b = project({ x: g.link.x, y: g.link.at.y + 0.29, z: g.link.z });
+      const dx = (b.x - a.x) / unit,
+        dy = (b.y - a.y) / unit;
+      ctx.save();
+      ctx.rotate(Math.atan2(dy, dx));
+      const n = Math.max(3, Math.floor(Math.hypot(dx, dy) / 8));
+      for (let i = 1; i <= n; i++) {
+        ctx.beginPath();
+        ctx.ellipse(
+          (i * Math.hypot(dx, dy)) / (n + 1),
+          0,
+          5,
+          i % 2 ? 3 : 1.8,
+          0,
+          0,
+          tau,
+        );
+        ctx.strokeStyle = "#163854";
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      ctx.restore();
+      circle(dx, dy, 26, "#151d42bb", 5);
+      circle(dx, dy, 26, color, 3, (tau * g.hang) / g.duration);
+      label(
+        "▼ −" + Math.round(g.slow * 100) + "%",
+        dx,
+        dy + 35,
+        13,
+        color,
+        "#111836",
+        4,
+        "Arial",
+      );
+    } else {
+      for (let i = 1; i <= 3; i++)
+        circle(-g.dx * i * 4, 13 + i * 3, 4 - i, color + "aa");
+    }
+    ctx.beginPath();
+    ctx.ellipse(0, -20, 11, 3.4, -0.15, 0, tau);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#10253d88";
+    ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+    ctx.restore();
+  }
+}
 export function marquee(m, skin, project) {
   const { orb, spin: s } = m.lucky;
-  panel.hidden = !orb && !s;
+  panel.hidden = !orb && !s && !m.players.some((p) => p.dead);
   if (panel.hidden) return;
   const w = innerWidth,
     h = innerHeight,
@@ -248,6 +321,7 @@ export function marquee(m, skin, project) {
   ctx.lineJoin = "round";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
+  ghostEffects(m, project, unit);
   if (orb) {
     const o = project(orb.at),
       r = 25 * unit;
@@ -283,6 +357,7 @@ export function marquee(m, skin, project) {
     );
     return;
   }
+  if (!s) return;
   const age = m.time - s.start;
   if (s.origin) {
     const elapsed = age - stops[2],

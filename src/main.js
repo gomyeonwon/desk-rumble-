@@ -1,3 +1,4 @@
+import { targetFor } from "./ghosts.js";
 import { Match, dt } from "./sim.js";
 import { animals, portrait } from "./animals.js";
 import { colors } from "./art.js";
@@ -125,7 +126,7 @@ function showHelp() {
   modal(
     "DESK RUMBLE",
     "HOW TO PLAY",
-    "조이스틱 / WASD  ·  이동\n짧게 / Space  ·  펀치 또는 휘두르기\n달리며 펀치 · 강타 / 점프 후 펀치 · 날아차기\n길게 / E  ·  잡기 또는 던지기\n점프 / J  ·  잡히면 버튼 두 번으로 탈출\n절벽에서 점프로 복귀 (연장 전 1회)\n금구슬 2.4초 지키기 · 777 충격파\n낙사만 탈락 · 유령은 매달리기로 방해",
+    "조이스틱 / WASD  ·  이동\n짧게 / Space  ·  펀치 또는 휘두르기\n달리며 펀치 · 강타 / 점프 후 펀치 · 날아차기\n길게 / E  ·  잡기 또는 던지기\n점프 / J  ·  잡히면 버튼 두 번으로 탈출\n절벽에서 점프로 복귀 (연장 전 1회)\n금구슬 2.4초 지키기 · 777 충격파\n유령 · 가까이서 매달리면 이동 속도 절반",
     m ? "계속하기" : "확인",
     closeDialog,
   );
@@ -270,6 +271,14 @@ addEventListener("pagehide", syncVisibility);
 const fighterName = (id) => (id ? animals[(skin + id) % 6] : "YOU");
 function effects() {
   for (let [kind, p, source] of m.events) {
+    if (kind === "haunt") {
+      if (!p.id || !source.id) {
+        beep(880, 0.22, "triangle");
+        beep(440, 0.32);
+        if (sound) navigator.vibrate?.([22, 30, 40]);
+      }
+      continue;
+    }
     if (kind === "chime") {
       beep(source, 0.24, "triangle");
       continue;
@@ -341,21 +350,30 @@ function hud() {
         ? "◀◀  FAN"
         : "FAN  ▶▶"
       : "선풍기 작동 임박";
-  $("status").textContent = p.ledge
-    ? "매달림"
-    : p.dead
-      ? "GHOST"
-      : p.owner
-        ? "잡혔다!"
-        : p.dazed && p.stun > 0
-          ? "기절"
-          : "YOU";
+  const target = targetFor(m, p);
+  $("status").textContent = p.link
+    ? "매달림 " + p.hang.toFixed(1)
+    : p.haunt
+      ? "감속 중"
+      : p.ledge
+        ? "매달림"
+        : p.dead
+          ? "GHOST"
+          : p.owner
+            ? "잡혔다!"
+            : p.dazed && p.stun > 0
+              ? "기절"
+              : "YOU";
   $("you").textContent = p.ledge
     ? "↑ " + p.ledge.left.toFixed(1)
     : p.dead
       ? "GHOST"
       : "YOU";
-  $("hit").classList.toggle("wait", !p.owner && m.actionDelay(p, true) > 0);
+  $("hit").classList.toggle(
+    "wait",
+    p.dead ? !target : !p.owner && m.actionDelay(p, true) > 0,
+  );
+  $("hit").classList.toggle("inRange", !!target);
   $("jump").classList.toggle("wait", !p.owner && !m.canJump(p));
   const remaining = Math.max(0, Math.ceil(72 - m.time));
   $("clock").hidden = !!m.lucky.spin;
@@ -374,9 +392,11 @@ function hud() {
   const escape = p.struggle ? "한 번 더" : "탈출 ×2";
   $("jump").textContent = p.ledge ? "오르기" : p.owner ? escape : "점프";
   $("tap").textContent = p.dead
-    ? p.cd > 0
-      ? Math.ceil(p.cd) + "s"
-      : "매달리기"
+    ? p.link
+      ? "매달림"
+      : p.cd > 0
+        ? Math.ceil(p.cd) + "s"
+        : "매달리기"
     : p.owner
       ? escape
       : p.hold
@@ -386,8 +406,19 @@ function hud() {
           : m.moveType(p) === "rush"
             ? "강펀치"
             : "펀치";
-  $("long").textContent =
-    p.dead || p.owner ? "" : p.hold ? "꾹 던지기" : "꾹 잡기";
+  $("long").textContent = p.dead
+    ? p.link
+      ? "속도 −50%"
+      : p.cd > 0
+        ? "충전 중"
+        : target
+          ? "지금!"
+          : "더 가까이"
+    : p.owner
+      ? ""
+      : p.hold
+        ? "꾹 던지기"
+        : "꾹 잡기";
   $("alert").textContent =
     lead > 0.38
       ? "READY"

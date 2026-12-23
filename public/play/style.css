@@ -567,3 +567,7 @@ main .cta:hover {
   article h2 { font-size: 8vh; margin: 1vh 0; }
   #body { margin: 1.5vh 0; line-height: 1.45; }
 }
+#hit.inRange {
+  background: #88ffff;
+  box-shadow: 0 0 0 5px #092844a6, 0 0 18px 5px #62faff;
+}
