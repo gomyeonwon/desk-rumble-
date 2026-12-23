@@ -175,3 +175,9 @@ Render의 기존 live 배포는 dep-dclvab8u01pc73f90jm0 (60b2658)이다. 무료
 - npm test, npm run stage, git diff --exit-code -- public/play, #6 npm run lab:test 및 #7의 로컬 게시 경로 검사와 두 Lab 브라우저 검사 통과. 원본 SHA256 일치. FULL_MATCH=1 npm run qa -- http://127.0.0.1:8100/play/ 최초 강제 승리 검사에서 2위가 나왔고 동일 파일 재실행에서 재시작 6회 및 29.47초 전체 경기 통과.
 - #7과 같은 로컬 서버에서 node test/lab-touch.js 실행. Chromium 156 모바일 에뮬레이션에서 양쪽 각각 잡기·놓기·점프 6회씩, 캔버스 6탭, 100/200/300ms 간격, 추가 클릭 0, 배율 1. 세 손가락 입력·취소, 가로→세로→가로 크기 전환과 초기화 통과. Linux WebKitGTK 2.52.6의 WebDriver 터치는 마우스로 전달됐다. 합성 이벤트로 경기 표면에서만 취소되는지 확인했다. iPhone Safari의 실제 확대 여부는 실기기에서 같은 순서로 확인해야 한다.
 - 검증 시점은 main 병합 전이다. 배포 ID와 공개 접속 결과는 연결된 PR에서 확인한다.
+
+## #22 · PHYSICS LAB 4
+
+- 기준 main a248b05054436b72126f41c554656451db3c9555, 기존 live dep-dcm2nv6gekts73f5eoog. 구현 0d33263289050743a1bc02fcba90857075437307, 목록·검증 736f05025a630024835b30d755209bf48febcdb4. [실험 절차와 수치](lab/v4/README.md), [실행 경로](https://desk-rumble.onrender.com/play/physics-lab-v4/). 배포 전 기록이며 최종 상태는 해당 PR 및 #22 정산 참조.
+- 1쌍당 장력 1회, 양쪽 독립 잡기와 해제, 기본 AI 접촉 잡기, 넘어질 때 연결 유지, 캐릭터 밀기·투척 충격량 42%. 컵 충돌·투척 동일. 3지형에서 맞잡기·동반 낙상·기상과 동반 추락 재현. 원거리 획득 0/18, 전방 접촉 12/12, 단일 초기 복귀 9/9. 6인 자연 경기 두 버전 각 6판 시간 종료. 27px 접근 다리 0/4는 양쪽 동일. 소프트웨어 렌더링 지연이 크고 실기기·수동 플레이는 미확인.
+- 설치된 잠금 파일 버전으로 npm test, npm run stage, node lab/v4/build.js 재생성 일치. 게시 변경은 목록과 신규 v4뿐이다. 기존 복원 원본과 압축 해제 SHA256 cc87ba6c7b0e3cbc056c7648dd8842b0e2b2d32e72e976f7c58f342d49aacf40 일치. v3 README의 미러 방식으로 node test/lab-staging.js http://127.0.0.1:8111 통과. PHOTO는 기존 자산과 잘못된 파일 처리만 확인했다. 임시 작업 디렉터리에서 FULL_MATCH=1 node <저장소>/test/browser.js http://127.0.0.1:8100/play/ 최초 점프 높이 대기 3초 초과, 동일 파일 재실행에서 6회 재시작과 전체 경기 45.4초 통과. Cloud에서 공개 v3는 CONNECT 403이었다.
