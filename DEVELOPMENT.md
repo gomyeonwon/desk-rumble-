@@ -151,3 +151,19 @@ node test/combat.js 20으로 시드 17~36을 주간과 야간에 반복했다. �
 - src/compress는 별도 진입점이며 npm run stage가 public/play/compress에 번들과 MPL 라이선스를 복사한다. 게임에서 압축 라이브러리를 불러오지 않는다. 자체 서버 전송은 없으며 CSP에서 connect-src를 차단한다. 공유는 사용자가 공유 버튼으로 요청할 때만 시작한다.
 - Mediabunny 1.66.8, WebCodecs 및 Canvas를 사용한다. 88% 크기 예산으로 시작해 초과하면 최대 두 번 더 인코딩한다. 기본 영상과 오디오를 보존하며 여러 오디오 트랙, 자막과 부가 태그는 보존하지 않는다. 큰 파일은 처리 중 메모리 제한에 주의한다.
 - 로컬 서버 8100에서 LONG=1 node test/compress.js 실행. Chromium 390×844에서 MOV 7.97→1.42MB, H.264와 AAC, 720×1280, 5초 확인. MP4 47.83→4.40MB, 약 30초. 중간에 15MB에서 5MB로 변경, 취소, 오류 파일, PNG 139→52KB, 처리 중 HTTP 요청 0건 확인. iPhone 실기기에서 공유 시트 저장과 HEVC 녹화 파일을 재검증할 것.
+
+## Issue #7 · 모바일 테스트 경로 준비 (미배포)
+
+main 3ef79e1 위에 3d1fe9e로 두 결과물만 별도 경로에 추가했다. 실험 소스와 QA 이미지는 병합하지 않았다. 소스 재현 시 각 커밋의 격리된 작업 트리에서 루트 npm ci 후 다음 순서로 실행한다.
+
+- PR #6 3a76c4b에서 npm run lab:build 후 dist-lab/index.html 하나를 public/play/physics-lab/에 복사한다.
+- PR #8 554c801에서 npm ci --prefix lab/photo --ignore-scripts 후 npm run photo:build를 실행하고 dist-lab/photo/의 13개 파일을 public/play/photo-lab/에 복사한다. 모델과 런타임, 라이선스를 포함한다.
+- staging에서 npm run stage 후 git diff --exit-code -- public/play로 기존 결과물과 동결한 두 빌드가 그대로인지 확인한다. 기존 Render 명령대로 원본을 복원한 public 사본을 로컬 8100 포트에서 제공한다. node test/lab-staging.js http://127.0.0.1:8100 으로 원본과 게시 파일의 바이트, JS와 WASM MIME, 두 진입점과 손상된 사진 오류, 브라우저 뒤로가기를 검사한다.
+
+로컬 통과 결과
+
+- npm test, npm run stage, 압축 해제한 원본 SHA256 cc87ba6c7b0e3cbc056c7648dd8842b0e2b2d32e72e976f7c58f342d49aacf40 일치. FULL_MATCH=1 npm run qa -- http://127.0.0.1:8100/play/ 에서 41.32초 경기 종료와 재시작 6회 확인.
+- PR #6 npm run lab:test 및 lab/browser.js의 접속 주소를 /play/physics-lab/?qa로 바꿔 실행했다. 844×390과 640×360에서 조이스틱, 잡기, 던지기, 점프, 복귀 및 6인 화면을 확인했다.
+- PR #8 lab/photo/qa.js의 접속 주소와 허용 경로를 /play/photo-lab/으로 변경해 실행했다. 844×390 모바일 Chromium에서 합성 PNG 4종 WASM 분석, 모델 요청 차단 시 평면 전환, 분석 보기, 세 손가락 동시 입력, 시뮬레이션 진행으로 승패 확인 및 재시작을 통과했다. 개인 사진은 사용하지 않았다.
+
+Render의 기존 live 배포는 dep-dclvab8u01pc73f90jm0 (60b2658)이다. 무료 사용량 잔여분 확인 불가 및 Cloud 프록시 CONNECT 403으로 공개 경로 검증이 불가능해 main 반영과 배포를 보류했다. 실제 iPhone Safari, 카메라, 일반 사진의 깊이 정확도와 WebGPU는 미검증이다.
