@@ -1,3 +1,4 @@
+import { Lucky } from "./lucky.js";
 import {
   PointToPointConstraint,
   World,
@@ -16,6 +17,7 @@ const fanPeriod = 19;
 export const names = ["YOU", "BOLT", "DASH", "HEX", "TANK", "GLITCH"];
 // half extents, mass, friction, bounce
 export const specs = {
+  lucky: [0.42, 0.42, 0.42, 0.84, 0.7, 0.09],
   pencil: [1.04, 0.096, 0.096, 0.36, 0.26, 0.2],
   eraser: [0.42, 0.17, 0.24, 0.63, 0.8, 0.15],
   ball: [0.33, 0.33, 0.33, 0.18, 0.15, 0.89],
@@ -36,6 +38,7 @@ export class Match {
     this.bot = bot;
     this.world = new World({ gravity: new Vec3(0, -21, 0), allowSleep: true });
     this.time = 0;
+    this.lucky = new Lucky();
     this.next = 7;
     this.lastAction = 0;
     this.events = [];
@@ -433,8 +436,16 @@ export class Match {
       if (!p.hold.toy) return this.throwProp(p);
       return this.release(p, 10 / Math.sqrt(p.hold.body.mass + 0.25));
     }
+    const orb = this.lucky.orb;
+    const available =
+      orb &&
+      !orb.dead &&
+      !orb.owner &&
+      dist(p, orb) <= 1.54 &&
+      Math.abs(orb.at.y - p.at.y) < 1.3;
     const q =
       target ||
+      (available && orb) ||
       nearest(
         p,
         this.all.filter(
@@ -480,6 +491,7 @@ export class Match {
     }
     p.hold = q;
     q.owner = p;
+    if (q.kind === "lucky") q.since = this.time;
     q.climb = null;
     q.launch = null;
     q.lastHit = null;
@@ -664,7 +676,23 @@ export class Match {
         }
       }
     }
-    if (p.hold?.toy) {
+    const orb = this.lucky.orb;
+    if (
+      orb &&
+      !orb.owner &&
+      !orb.dead &&
+      !p.hold &&
+      orb.at.y < 1.4 &&
+      dist(p, orb) < 4.5
+    ) {
+      x = orb.x - p.x;
+      z = orb.z - p.z;
+      if (dist(p, orb) < 1.5) this.grab(p, orb);
+    }
+    if (p.hold?.kind === "lucky") {
+      x = -p.x * 0.55 + (p.x - q.x);
+      z = -p.z * 0.8 + (p.z - q.z);
+    } else if (p.hold?.toy) {
       x = Math.abs(p.x) > 4 ? Math.sign(p.x) : 0;
       z = Math.sign(p.z) || 1;
       this.face(p, x, z);
@@ -950,6 +978,7 @@ export class Match {
         if ((p.grip -= dt) < 0) this.release(p, 4);
       }
     }
+    if (this.live.length > 1) this.lucky.update(this);
     this.all = this.all.filter((p) => p.toy || !p.dead);
     // Cannon limits friction per tangent. Keep walking friction low so diagonal
     // inputs work even at low speed, but retain full drag during knockdowns.

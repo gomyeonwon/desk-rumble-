@@ -125,7 +125,7 @@ function showHelp() {
   modal(
     "DESK RUMBLE",
     "HOW TO PLAY",
-    "조이스틱 / WASD  ·  이동\n짧게 / Space  ·  펀치 또는 휘두르기\n달리며 펀치 · 강타 / 점프 후 펀치 · 날아차기\n길게 / E  ·  잡기 또는 던지기\n점프 / J  ·  잡히면 버튼 두 번으로 탈출\n절벽에서 점프로 복귀 (연장 전 1회)\n낙사만 탈락 · 유령은 매달리기로 방해",
+    "조이스틱 / WASD  ·  이동\n짧게 / Space  ·  펀치 또는 휘두르기\n달리며 펀치 · 강타 / 점프 후 펀치 · 날아차기\n길게 / E  ·  잡기 또는 던지기\n점프 / J  ·  잡히면 버튼 두 번으로 탈출\n절벽에서 점프로 복귀 (연장 전 1회)\n금구슬 2.4초 지키기 · 777 충격파\n낙사만 탈락 · 유령은 매달리기로 방해",
     m ? "계속하기" : "확인",
     closeDialog,
   );
@@ -270,6 +270,17 @@ addEventListener("pagehide", syncVisibility);
 const fighterName = (id) => (id ? animals[(skin + id) % 6] : "YOU");
 function effects() {
   for (let [kind, p, source] of m.events) {
+    if (kind === "chime") {
+      beep(source, 0.24, "triangle");
+      continue;
+    }
+    if (kind === "blast") {
+      knockCamera();
+      for (const tone of [110, 440, 660, 880, 1320])
+        beep(tone, 0.68, "triangle");
+      if (sound) navigator.vibrate?.([45, 35, 70]);
+      continue;
+    }
     if (kind === "knock") {
       knockCamera();
       beep(90, 0.32, "triangle");
@@ -291,6 +302,7 @@ function effects() {
     if (kind === "hit" && source && !source.toy) {
       const pitch = {
         mug: 980,
+        lucky: 1420,
         book: 84,
         pencil: 580,
         ball: 760,
@@ -346,6 +358,8 @@ function hud() {
   $("hit").classList.toggle("wait", !p.owner && m.actionDelay(p, true) > 0);
   $("jump").classList.toggle("wait", !p.owner && !m.canJump(p));
   const remaining = Math.max(0, Math.ceil(72 - m.time));
+  $("clock").hidden = !!m.lucky.spin;
+  $("wind").hidden ||= !!m.lucky.spin;
   $("clock").textContent =
     "0" +
     Math.floor(remaining / 60) +

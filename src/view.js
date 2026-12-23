@@ -1,3 +1,4 @@
+import { marquee } from "./marquee.js";
 import * as T from "three";
 import { fighter, pose } from "./animals.js";
 import { boot, glove, prop, desk, cuttingMat, group } from "./art.js";
@@ -378,6 +379,14 @@ export function draw(m, skin, time, delta) {
     cam.lookAt(focus);
     shake *= 0.79;
     cam.updateMatrixWorld();
+    marquee(m, skin, ({ x, y, z }) => {
+      const v = new T.Vector3(x, y, z).applyQuaternion(rotation).project(cam);
+      return {
+        x: ((v.x + 1) * innerWidth) / 2,
+        y: ((1 - v.y) * innerHeight) / 2,
+      };
+    });
+    pointer.hidden = me.hold?.kind === "lucky";
     const uv = new T.Vector3(
       me.x,
       Math.max(me.at.y, me.hold?.at.y ?? me.at.y) + 1.65,

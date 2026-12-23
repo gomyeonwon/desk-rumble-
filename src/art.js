@@ -151,6 +151,20 @@ export function batch(root) {
 export function prop(parent, k) {
   const a = group(parent);
   if (k === "ball") ball(a, white, 0, 0, 0, 0.33);
+  if (k === "lucky") {
+    ball(a, "#ffc000", 0, 0, 0, 0.44);
+    cyl(a, "#e41752", 0, 0, 0, 0.455, 0.24);
+    for (const y of [-0.13, 0.13]) cyl(a, "#fff79b", 0, y, 0, 0.465, 0.04);
+    for (let i = 0; i < 8; i++)
+      ball(
+        a,
+        "#fff7c1",
+        0.453 * Math.cos((i * Math.PI) / 4),
+        0,
+        0.453 * Math.sin((i * Math.PI) / 4),
+        0.065,
+      );
+  }
   if (k === "orange") {
     ball(a, "#ff8700", 0, 0, 0, 0.65);
     ball(a, "#417b31", 0.11, 0.63, 0, 0.19, 0.048, 0.1);

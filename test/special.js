@@ -69,6 +69,38 @@ try {
   await page.screenshot({ path: "/tmp/lift9.jpg" });
   await page.keyboard.press("e");
   assert(await page.evaluate(() => !qa.match.players[0].hands));
+  await page.evaluate(() => {
+    qa.launch();
+  });
+  await page.waitForFunction(() => qa.match.time > 0);
+  await page.evaluate(() => {
+    const m = qa.match,
+      p = m.players[0];
+    m.next = m.lucky.next = 90;
+    const step = m.step.bind(m);
+    m.step = () => {};
+    window.advance = (n) => {
+      for (let i = 0; i < n; i++) step();
+    };
+    m.lucky.orb = m.add("lucky", p.x, 0.45, p.z - 0.45);
+    for (const q of m.players) q.think = 100;
+  });
+  await page.keyboard.press("e");
+  await page.evaluate(() => window.advance(88));
+  await page.waitForSelector("#fortune:not([hidden])");
+  await page.screenshot({ path: "/tmp/charge9.jpg" });
+  await page.evaluate(() => {
+    window.advance(60);
+    qa.match.lucky.spin.win = true;
+    window.advance(75);
+  });
+  await page.waitForFunction(() => document.querySelector("#clock").hidden);
+  await page.screenshot({ path: "/tmp/reach9.jpg" });
+  await page.evaluate(() => window.advance(55));
+  assert(await page.evaluate(() => !!qa.match.lucky.spin.origin));
+  await page.screenshot({ path: "/tmp/win9.jpg" });
+  await page.evaluate(() => window.advance(80));
+  await page.waitForFunction(() => document.querySelector("#fortune").hidden);
   await page.locator("#help").tap();
   assert(
     await page.evaluate(
