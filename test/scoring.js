@@ -24,7 +24,7 @@ function fixture() {
   m.grab(p, q);
   m.command(true);
   m.hit(r, 1, 0, 3, 10, q);
-  r.hp = 0;
+  r.at.y = -1;
   m.step();
   assert.equal(p.hits, 2);
   assert.equal(p.kos, 1);
@@ -33,7 +33,7 @@ function fixture() {
   const { m, p, q } = fixture();
   m.strike(p);
   m.time = 3;
-  q.hp = 0;
+  q.at.y = -1;
   m.step();
   assert.equal(p.kos, 0);
 }
@@ -41,7 +41,7 @@ function fixture() {
   const { m, p, q } = fixture();
   m.strike(p);
   m.hit(q, 0, 1, 3, 10, m.add("duck", 0, 7, 0));
-  q.hp = 0;
+  q.at.y = -1;
   m.step();
   assert.equal(p.kos, 0);
 }

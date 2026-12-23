@@ -13,7 +13,8 @@ for (let i = 0; i < Number(process.argv[2] || 12); i++) {
     assert(m.time < 76);
     assert.equal(
       m.world.constraints.length,
-      m.players.filter((p) => p.joints).length * 4,
+      m.players.filter((p) => p.joints).length * 4 +
+        m.players.filter((p) => p.hands).length * 2,
     );
   }
   console.log(i, m.time.toFixed(1), m.winner?.id, stats);

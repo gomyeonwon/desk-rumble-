@@ -1,0 +1,84 @@
+// Freeze only the physics clock between gestures to inspect sub-second moves on software WebGL.
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
+  args: ["--enable-unsafe-swiftshader"],
+});
+try {
+  const page = await browser.newPage({
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 844, height: 390 },
+  });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto((process.argv[2] || "http://127.0.0.1:8100/dist/") + "?qa");
+  await page.locator("#start").tap();
+  await page.waitForFunction(() => window.qa?.match?.time > 0);
+  await page.evaluate(() => {
+    const m = qa.match,
+      [p, q] = m.players;
+    for (const t of m.all.slice(2)) m.world.removeBody(t.body);
+    m.players = m.all = [p, q];
+    p.at.set(0, 0.37, 0);
+    q.at.set(1.6, 0.37, 0);
+    q.think = 90;
+    m.face(p, 1, 0);
+    const advance = m.step.bind(m);
+    m.step = () => {};
+    window.advance = (n) => {
+      for (let i = 0; i < n; i++) advance();
+    };
+    window.advance(6);
+  });
+  await page.locator("#jump").tap();
+  await page.evaluate(() => window.advance(10));
+  await page.waitForFunction(
+    () => document.querySelector("#tap").textContent === "날아차기",
+  );
+  await page.locator("#hit").tap();
+  assert(
+    await page.evaluate(
+      () => qa.match.players[1].dazed && qa.match.players[0].move === "kick",
+    ),
+  );
+  await page.evaluate(() => window.advance(5));
+  await page.screenshot({ path: "/tmp/kick9.jpg" });
+  await page.evaluate(() => {
+    const m = qa.match,
+      [p, q] = m.players;
+    p.cd = p.swing = 0;
+    p.v.setZero();
+    p.at.set(0, 0.37, 0);
+    q.at.set(1, 0.37, 0);
+    q.v.setZero();
+    m.time = m.lastAction = 14;
+    m.next = 90;
+  });
+  await page.keyboard.press("e");
+  await page.evaluate(() => window.advance(22));
+  assert(
+    await page.evaluate(
+      () => qa.match.players[0].hands?.length === 2 && qa.match.tilt > 0,
+    ),
+  );
+  await page.waitForFunction(
+    () => document.querySelector("#tap").textContent === "휘두르기",
+  );
+  await page.screenshot({ path: "/tmp/lift9.jpg" });
+  await page.keyboard.press("e");
+  assert(await page.evaluate(() => !qa.match.players[0].hands));
+  await page.locator("#help").tap();
+  assert(
+    await page.evaluate(
+      () =>
+        document.querySelector("#ok").getBoundingClientRect().bottom <
+        innerHeight,
+    ),
+  );
+  assert.deepEqual(errors, []);
+  console.log("touch kick, daze, two hands, tilt, throw and help OK");
+} finally {
+  await browser.close();
+}

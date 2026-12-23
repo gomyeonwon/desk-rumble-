@@ -54,7 +54,8 @@ try {
               first += m.time;
               lost = true;
             }
-            if (p.at.y < -0.6) falls++;
+            assert(p.at.y < -0.6, "Elimination without a fall");
+            falls++;
           }
         }
         for (const p of m.live) {

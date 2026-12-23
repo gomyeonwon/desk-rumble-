@@ -114,7 +114,7 @@ export class Match {
       },
       dx: 0,
       dz: id === 0 ? -1 : 1,
-      hp: 100,
+      run: 0,
       kos: 0,
       hits: 0,
       stun: 0,
@@ -165,6 +165,10 @@ export class Match {
   release(p, power = 0, lift = -1.2) {
     const q = p.hold;
     if (!q) return;
+    if (p.hands) {
+      for (const joint of p.hands) this.world.removeConstraint(joint);
+      p.hands = null;
+    }
     p.hold = q.owner = null;
     q.body.collisionResponse = true;
     q.body.wakeUp();
@@ -213,14 +217,14 @@ export class Match {
         this.world.addConstraint(joint);
       }
   }
-  hit(q, x, z, k, damage, cause, attacker) {
+  hit(q, x, z, k, impact, cause, attacker) {
     if (q.dead || q.owner) return;
     if (!q.id) this.pending = null;
     q.ledge = q.climb = null;
     this.release(q);
     // A moving prop or a knocked-down toy can carry a hit into another fighter.
     // Expire ownership separately from the brief self-collision grace period.
-    if (damage > 0) {
+    if (impact > 0) {
       const via = cause?.toy ? cause.lastHit : cause?.launch;
       if (
         !attacker &&
@@ -235,11 +239,14 @@ export class Match {
     }
     let l = Math.hypot(x, z) || 1;
     k *= Math.min(1.15, 0.38 + this.time * 0.011);
-    if (damage > 0) this.lastAction = this.time;
-    q.hp -= damage * (this.time < 22 ? 0.38 : 0.66);
+    if (impact > 0) this.lastAction = this.time;
+    q.jumped = q.missed = false;
+    q.run = 0;
     q.probe = null;
     q.stun = Math.min(0.78, 0.22 + k * 0.028 + Math.max(0, k - 4) * 0.065);
-    q.immune = 0.32;
+    q.dazed = k >= 5.5 || impact >= 32;
+    if (q.dazed) q.stun = Math.max(q.stun, 1.14);
+    q.immune = q.dazed ? 0.68 : 0.32;
     q.body.fixedRotation = false;
     q.body.updateMassProperties();
     q.v.set((x / l) * k, Math.min(4, k * 0.38), (z / l) * k);
@@ -271,6 +278,8 @@ export class Match {
       this.ragdoll(p, false);
       if (!p.id) this.pending = null;
       p.saved = true;
+      p.jumped = p.missed = p.dazed = false;
+      p.run = 0;
       p.stun = p.swing = 0;
       p.body.fixedRotation = true;
       p.body.updateMassProperties();
@@ -325,6 +334,7 @@ export class Match {
       this.pullUp(p);
       return true;
     }
+    p.jumped = true;
     p.v.y = p.hold ? 5.5 : 6.6;
     return true;
   }
@@ -449,7 +459,25 @@ export class Match {
       Math.abs(q.at.y - p.at.y) > 1.3
     )
       return;
-    if (q.toy) this.ragdoll(q, false);
+    if (q.toy) {
+      this.ragdoll(q, false);
+      q.body.fixedRotation = false;
+      q.body.updateMassProperties();
+      q.jumped = q.missed = false;
+      // Two force-limited hands transfer weight and resistance back to the carrier.
+      p.hands = [-1, 1].map((side) => {
+        const joint = new PointToPointConstraint(
+          p.body,
+          new Vec3(),
+          q.body,
+          new Vec3(side * 0.24, 0.22, 0),
+          23,
+        );
+        joint.collideConnected = false;
+        this.world.addConstraint(joint);
+        return joint;
+      });
+    }
     p.hold = q;
     q.owner = p;
     q.climb = null;
@@ -463,6 +491,11 @@ export class Match {
     q.body.wakeUp();
     this.events.push(["grab", p]);
   }
+  moveType(p) {
+    if (p.hold) return "swing";
+    if (p.jumped) return "kick";
+    return p.run >= 0.34 ? "rush" : "punch";
+  }
   strike(p) {
     if (p.dead || p.ledge || p.owner || p.stun > 0 || p.cd > 0) return;
     if (p.hold?.toy && (p.id || this.bot)) return this.release(p, 7.3);
@@ -470,7 +503,20 @@ export class Match {
     const mass = p.hold?.body.mass || 0;
     p.cd = p.hold?.toy ? 0.48 : p.hold ? 0.98 + 0.18 * mass : 0.85;
     p.swing = 0.24;
-    const range = p.hold ? (p.hold.kind === "pencil" ? 2.34 : 1.92) : 1.57;
+    p.move = this.moveType(p);
+    const kick = p.move === "kick",
+      rush = p.move === "rush";
+    p.run = 0;
+    if (kick || rush) p.cd = kick ? 1.12 : 0.98;
+    const range = kick
+      ? 2.08
+      : rush
+        ? 1.83
+        : p.hold
+          ? p.hold.kind === "pencil"
+            ? 2.34
+            : 1.92
+          : 1.57;
     let targets = this.all.filter(
       (q) =>
         !q.dead &&
@@ -478,13 +524,23 @@ export class Match {
         q !== p &&
         !(q.toy && q.immune > 0) &&
         dist(p, q) < range &&
-        Math.abs(p.at.y - q.at.y) < 1.5,
+        Math.abs(p.at.y - q.at.y) < (kick ? 1.95 : 1.5) &&
+        ((!kick && !rush) || (q.x - p.x) * p.dx + (q.z - p.z) * p.dz > 0),
     );
     const aim = nearest(
       p,
       targets.filter((q) => q.toy),
     );
     if (aim) this.face(p, aim.x - p.x, aim.z - p.z);
+    if (kick || rush) {
+      const speed = kick ? 4.8 : 3.3;
+      p.v.x = p.dx * speed;
+      p.v.z = p.dz * speed;
+      if (kick) {
+        p.missed = !aim;
+        p.v.y = Math.min(0.8, p.v.y);
+      }
+    }
     for (let q of targets) {
       let x = q.x - p.x,
         z = q.z - p.z;
@@ -494,8 +550,8 @@ export class Match {
           q,
           x,
           z,
-          p.hold ? 5.45 + mass : 4.45,
-          p.hold ? 25 + mass * 3 : 17,
+          kick ? 9.6 : rush ? 7.6 : p.hold ? 5.45 + mass : 4.45,
+          kick ? 36 : rush ? 30 : p.hold ? 25 + mass * 3 : 17,
           undefined,
           p,
         );
@@ -543,14 +599,16 @@ export class Match {
       p.az = dz / len;
       p.v.x = p.ax * 3.5;
       p.v.z = p.az * 3.5;
-      const blocked = this.all.some(
+      const barriers = this.all.filter(
         (t) =>
           !t.toy &&
           !t.owner &&
-          t.body.mass > 2 &&
+          t.body.mass > 1.4 &&
           dist(p, t) < 2.05 &&
           t.at.y < 1.4,
       );
+      const blocked =
+        barriers.length >= 2 || barriers.some((t) => t.body.mass > 2);
       p.v.y = Math.max(p.v.y, blocked ? 6.4 : 4.2);
       p.think = 0.36;
     }
@@ -624,7 +682,11 @@ export class Match {
       d < (p.hold ? (p.hold.kind === "pencil" ? 2.27 : 1.87) : 1.5) &&
       Math.random() < (p.id === 1 ? 0.76 : 0.61)
     ) {
-      if (!p.hold && Math.random() < (p.id === 4 ? 0.31 : 0.17))
+      if (
+        !p.hold &&
+        Math.random() <
+          (q.dazed && q.stun > 0 ? 0.78 : p.id === 4 ? 0.31 : 0.17)
+      )
         this.grab(p, q);
       else this.strike(p);
     }
@@ -638,9 +700,8 @@ export class Match {
       z = p.z - q.z;
     }
     if (
-      Math.abs(p.x) > X - 1 ||
-      Math.abs(p.z) > Z - 0.85 ||
-      (this.time > 50 && Math.hypot(p.x, p.z) > this.radius - 0.7)
+      Math.abs(p.x) > X * this.scale - 1 ||
+      Math.abs(p.z) > Z * this.scale - 0.85
     ) {
       x = -p.x;
       z = -p.z;
@@ -649,8 +710,38 @@ export class Match {
     p.ax = x / l;
     p.az = z / l;
   }
-  get radius() {
-    return Math.max(0.2, 8 - (this.time - 45) * 0.32);
+  get scale() {
+    return Math.max(0, Math.min(1, (72 - this.time) / 27));
+  }
+  get slopeTime() {
+    return this.time % 16;
+  }
+  get slopeWarning() {
+    return this.slopeTime >= 11 && this.slopeTime < 15.5;
+  }
+  get tilt() {
+    const phase = (this.slopeTime - 12.5) / 3;
+    return phase <= 0 || phase >= 1
+      ? 0
+      : (Math.floor(this.time / 16) % 2 ? -1 : 1) *
+          0.245 *
+          Math.sin(Math.PI * phase);
+  }
+  updateDesk() {
+    // Simulation coordinates rotate with the board. Project gravity into that frame.
+    const angle = this.tilt;
+    this.world.gravity.set(-21 * Math.sin(angle), -21 * Math.cos(angle), 0);
+    if (angle) for (const p of this.all) if (!p.dead) p.body.wakeUp();
+    if (this.scale >= 1 || !this.floor.world) return;
+    if (!this.scale) {
+      this.world.removeBody(this.floor);
+      return;
+    }
+    const box = this.floor.shapes[0];
+    box.halfExtents.set(X * this.scale, 0.35, Z * this.scale);
+    box.updateConvexPolyhedronRepresentation();
+    this.floor.aabbNeedsUpdate = true;
+    for (const p of this.all) if (!p.dead && p.body.sleepState) p.body.wakeUp();
   }
   // A knock under the desk frees blocked routes without launching a player.
   knock() {
@@ -674,6 +765,7 @@ export class Match {
     if (this.done) return;
     this.events.length = 0;
     this.time += dt;
+    this.updateDesk();
     if (this.time - this.lastAction > 5.5) this.knock();
     // Alternating desk fan gusts give loose objects a sideways impulse.
     this.wind =
@@ -711,11 +803,7 @@ export class Match {
     for (let p of this.all) {
       if (p.safe > 0 && (p.safe -= dt) <= 0) p.source = null;
       if (!p.toy) {
-        if (
-          !p.owner &&
-          (p.at.y < -3 ||
-            (this.time > 45 && Math.hypot(p.x, p.z) > this.radius + 1))
-        ) {
+        if (!p.owner && p.at.y < -3) {
           p.dead = true;
           this.world.removeBody(p.body);
         }
@@ -731,7 +819,6 @@ export class Match {
           p.hold !== held ||
           p.dead !== ghost ||
           this.time > until ||
-          p.hp <= 0 ||
           p.at.y < -0.6
         )
           this.pending = null;
@@ -751,9 +838,8 @@ export class Match {
         continue;
       }
       if (p.owner) continue;
-      if (this.time > 45 && Math.hypot(p.x, p.z) > this.radius) p.hp -= dt * 32;
-      if (p.hp > 0 && this.edge(p)) continue;
-      if (p.at.y < -0.6 || p.hp <= 0) {
+      if (this.edge(p)) continue;
+      if (p.at.y < -0.6) {
         p.ledge = p.climb = null;
         this.ragdoll(p, false);
         this.release(p);
@@ -769,9 +855,12 @@ export class Match {
         this.events.push(["out", p, killer]);
         continue;
       }
+      if (p.missed && p.swing <= 0) this.hit(p, p.dx, p.dz, 2, 0);
       p.stun -= dt;
       this.ragdoll(p, p.stun > 0);
       if (p.stun > 0) continue;
+      p.dazed = false;
+      if (p.jumped && this.canJump(p)) p.jumped = false;
       if (!p.body.fixedRotation) {
         p.body.fixedRotation = true;
         p.body.updateMassProperties();
@@ -793,8 +882,13 @@ export class Match {
         (p.hold?.toy ? 0.72 : 1) *
         (this.players[0].link === p ? 0.78 : 1);
       const belowEdge =
-        p.at.y < 0.14 && (Math.abs(p.x) > X || Math.abs(p.z) > Z);
-      const drag = belowEdge ? 0 : p.at.y < 0.54 ? 0.24 : 0.035;
+        p.at.y < 0.14 &&
+        (Math.abs(p.x) > X * this.scale || Math.abs(p.z) > Z * this.scale);
+      const drag = belowEdge
+        ? 0
+        : p.at.y < 0.54
+          ? 0.24 - Math.abs(this.tilt) * 0.72
+          : 0.035;
       p.v.x += (p.ax * speed - p.v.x) * drag;
       p.v.z += (p.az * speed - p.v.z) * drag;
       if (p.climb) {
@@ -804,6 +898,16 @@ export class Match {
         p.v.z = e.dz * speed;
         if ((e.left -= dt) <= 0) p.climb = null;
       }
+      const forward = p.dx * p.v.x + p.dz * p.v.z;
+      p.run =
+        !p.hold &&
+        !p.jumped &&
+        !p.climb &&
+        p.at.y < 0.5 &&
+        p.swing <= 0 &&
+        forward > (p.id || this.bot ? 1.18 : 1.8)
+          ? p.run + dt
+          : 0;
       p.stride += Math.hypot(p.v.x, p.v.z) * dt * 4;
       if (p.hold) {
         let q = p.hold;
@@ -813,24 +917,36 @@ export class Match {
         const dz = p.dz * Math.cos(sweep) - p.dx * Math.sin(sweep);
         const lift =
           q.toy && p.swing <= 0 ? Math.min(1, (1.35 - p.grip) / 0.42) : 1;
-        const resist = q.toy && !q.id && !this.bot;
-        const tugX = resist ? input.x : 0,
-          tugZ = resist ? input.z : 0;
-        p.v.x += tugX * dt * 12;
-        p.v.z += tugZ * dt * 12;
-        const follow = lift < 1 ? 0.18 : 1;
-        q.at.x += (p.x + dx * reach + tugX * 0.32 - q.x) * follow;
-        q.at.z += (p.z + dz * reach + tugZ * 0.32 - q.z) * follow;
-        q.at.y = p.at.y + (p.swing > 0 ? 0.36 : 0.12 + 1.06 * lift) + q.h;
-        q.v.setZero();
-        if (!q.toy) {
+        if (q.toy) {
+          const resist = !q.id && !this.bot;
+          const tx = resist ? input.x : 0,
+            tz = resist ? input.z : 0;
+          const height = p.swing > 0 ? 0.84 : 0.42 + 1.28 * lift;
+          for (const hand of p.hands) {
+            const offset = hand.pivotB.x;
+            hand.pivotA.set(
+              dx * reach + dz * offset + tx * 0.25,
+              height,
+              dz * reach - dx * offset + tz * 0.25,
+            );
+          }
+          q.body.force.x += tx * 26;
+          q.body.force.z += tz * 26;
+          q.body.force.y += 15;
+        } else {
+          q.at.set(
+            p.x + dx * reach,
+            p.at.y + (p.swing > 0 ? 0.36 : 1.18) + q.h,
+            p.z + dz * reach,
+          );
+          q.v.setZero();
           q.body.angularVelocity.setZero();
           q.body.quaternion.setFromEuler(
             0.1,
             Math.atan2(p.dx, p.dz) + p.swing * 9,
             0.18,
           );
-        } else q.body.angularVelocity.set(1, 3, 1);
+        }
         if ((p.grip -= dt) < 0) this.release(p, 4);
       }
     }
@@ -840,9 +956,9 @@ export class Match {
     for (const p of this.live)
       p.ground.friction = p.stun > 0 ? p.slideFriction : 0.001;
     this.world.step(dt);
-    if (this.live.length <= 1 || this.time >= 75) {
+    if (this.live.length <= 1) {
       this.done = true;
-      const finalists = this.live.sort((a, b) => b.hp - a.hp);
+      const finalists = this.live;
       finalists.forEach((p, i) => (p.rank = i + 1));
       this.winner = finalists[0];
     }

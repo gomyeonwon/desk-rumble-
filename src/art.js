@@ -296,3 +296,13 @@ export function glove(parent) {
   batch(g);
   return g;
 }
+
+export function boot(parent) {
+  const g = group(parent);
+  box(g, ink, 0, 0, 0.06, 0.41, 0.15, 0.79, 0.06);
+  box(g, "#ff6421", 0, 0.16, 0.06, 0.39, 0.28, 0.74, 0.09);
+  box(g, white, 0, 0.34, -0.14, 0.38, 0.2, 0.32, 0.04);
+  for (const z of [0.04, 0.15]) box(g, white, 0, 0.3, z, 0.29, 0.05, 0.045);
+  batch(g);
+  return g;
+}

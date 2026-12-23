@@ -66,12 +66,20 @@ try {
   await page.evaluate(() => {
     const m = qa.match,
       p = m.players[0];
+    m.next = 90;
+    m.lastAction = m.time;
+    for (const t of m.players) m.release(t);
+    for (const t of m.all) if (!t.toy) m.world.removeBody(t.body);
+    m.all = m.players.slice();
     for (const q of m.players.slice(1)) {
+      q.at.set((q.id - 3) * 1.8, 0.38, -2.6);
+      q.probe = null;
       q.think = 30;
       q.ax = q.az = 0;
       q.v.setZero();
     }
     p.at.set(0, 0.38, 0);
+    m.pending = null;
     p.cd = p.stun = 0;
     p.v.setZero();
     m.add("eraser", 0.32, 0.2, 0);
@@ -123,7 +131,7 @@ try {
   await tap("#pause");
   await tap("#ok");
   await page.evaluate(() => {
-    for (const p of qa.match.players.slice(1)) p.hp = 0;
+    for (const p of qa.match.players.slice(1)) p.at.y = -1;
   });
   await page.waitForSelector("#modal:not([hidden])");
   assert.equal(await page.locator("#title").textContent(), "VICTORY");
@@ -167,18 +175,12 @@ try {
   }
   await page.evaluate(() => {
     qa.launch();
-    qa.match.players[0].hp = 0;
+    qa.match.players[0].at.y = -1;
   });
   await page.waitForFunction(
     () => qa.match.players[0].dead && qa.match.time > 0.15,
   );
-  assert(
-    await page.evaluate(
-      () =>
-        document.querySelector("#hp").offsetWidth <=
-        document.querySelector("#track").offsetWidth,
-    ),
-  );
+  assert(await page.evaluate(() => !document.querySelector("#hp, #track")));
   await page.evaluate(() => qa.launch(false));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: "portrait.jpg" });

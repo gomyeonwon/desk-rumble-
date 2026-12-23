@@ -125,7 +125,7 @@ function showHelp() {
   modal(
     "DESK RUMBLE",
     "HOW TO PLAY",
-    "조이스틱 / WASD  ·  이동\n짧게 / Space  ·  펀치 또는 휘두르기\n길게 / E  ·  잡기 또는 던지기\n점프 / J  ·  잡히면 버튼 두 번으로 탈출\n절벽에서 점프로 복귀 (연장 전 1회)\n탈락 후 매달리기로 방해",
+    "조이스틱 / WASD  ·  이동\n짧게 / Space  ·  펀치 또는 휘두르기\n달리며 펀치 · 강타 / 점프 후 펀치 · 날아차기\n길게 / E  ·  잡기 또는 던지기\n점프 / J  ·  잡히면 버튼 두 번으로 탈출\n절벽에서 점프로 복귀 (연장 전 1회)\n낙사만 탈락 · 유령은 매달리기로 방해",
     m ? "계속하기" : "확인",
     closeDialog,
   );
@@ -319,19 +319,25 @@ function hud() {
   const p = m.players[0];
   $("left").textContent = m.live.length + "/6";
   $("feed").hidden = m.time - lastOut > 2;
-  $("wind").hidden = !m.fanWarning;
-  $("wind").textContent = m.wind
-    ? m.wind < 0
-      ? "◀◀  FAN"
-      : "FAN  ▶▶"
-    : "선풍기 작동 임박";
+  $("wind").hidden = !m.fanWarning && !m.slopeWarning;
+  $("wind").textContent = m.slopeWarning
+    ? Math.floor(m.time / 16) % 2
+      ? "책상 기울기 ▶▶"
+      : "◀◀ 책상 기울기"
+    : m.wind
+      ? m.wind < 0
+        ? "◀◀  FAN"
+        : "FAN  ▶▶"
+      : "선풍기 작동 임박";
   $("status").textContent = p.ledge
     ? "매달림"
     : p.dead
       ? "GHOST"
       : p.owner
         ? "잡혔다!"
-        : "YOU";
+        : p.dazed && p.stun > 0
+          ? "기절"
+          : "YOU";
   $("you").textContent = p.ledge
     ? "↑ " + p.ledge.left.toFixed(1)
     : p.dead
@@ -339,11 +345,7 @@ function hud() {
       : "YOU";
   $("hit").classList.toggle("wait", !p.owner && m.actionDelay(p, true) > 0);
   $("jump").classList.toggle("wait", !p.owner && !m.canJump(p));
-  $("hp").style.width =
-    (p.dead
-      ? Math.min(1, Math.max(0, 1 - p.cd / 6)) * 100
-      : Math.max(0, p.hp)) + "%";
-  const remaining = Math.max(0, Math.ceil(75 - m.time));
+  const remaining = Math.max(0, Math.ceil(72 - m.time));
   $("clock").textContent =
     "0" +
     Math.floor(remaining / 60) +
@@ -365,7 +367,11 @@ function hud() {
       ? escape
       : p.hold
         ? "휘두르기"
-        : "펀치";
+        : m.moveType(p) === "kick"
+          ? "날아차기"
+          : m.moveType(p) === "rush"
+            ? "강펀치"
+            : "펀치";
   $("long").textContent =
     p.dead || p.owner ? "" : p.hold ? "꾹 던지기" : "꾹 잡기";
   $("alert").textContent =
@@ -374,7 +380,7 @@ function hud() {
       : lead > -0.45
         ? "GO!"
         : m.time > 45 && m.time < 47
-          ? "OVERTIME"
+          ? "책상 축소"
           : "";
 }
 function tick(t) {

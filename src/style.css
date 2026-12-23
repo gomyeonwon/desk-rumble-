@@ -149,16 +149,6 @@ em {
 strong {
   font: normal 25px Race;
 }
-#track {
-  width: 82px;
-  height: 5px;
-  background: #444;
-  margin: 3px 0;
-}
-#hp {
-  height: 100%;
-  background: #d6ff62;
-}
 #clock,
 #you,
 #alert {
@@ -566,4 +556,14 @@ main .cta:hover {
   #arena {
     margin-bottom: 1.5vh;
   }
+}
+
+@media (max-height: 425px) {
+  article {
+    padding: 2vh 4vw;
+    overflow-y: auto;
+    touch-action: pan-y;
+  }
+  article h2 { font-size: 8vh; margin: 1vh 0; }
+  #body { margin: 1.5vh 0; line-height: 1.45; }
 }

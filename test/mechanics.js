@@ -35,7 +35,7 @@ function fixture() {
   m.grab(p);
   assert.equal(p.hold, pencil);
   m.strike(p);
-  assert(Math.abs(q.hp - 90.0896) < 1e-6);
+  assert(q.stun > 0 && p.hits === 1);
   for (let i = 0; i < 64; i++) m.step();
   m.grab(p);
   assert(!p.hold && pencil.v.length() > 6);
@@ -55,7 +55,7 @@ function fixture() {
 {
   const { m, p, q } = fixture();
   m.grab(p, q);
-  p.hp = 0;
+  p.at.y = -1;
   m.step();
   assert(!q.owner && q.body.collisionResponse);
 }
@@ -64,7 +64,7 @@ function fixture() {
   m.time = 74.99;
   m.next = 90;
   m.step();
-  assert(m.done && m.winner && m.players.every((p) => p.rank > 0));
+  assert(!m.done && !m.floor.world);
 }
 {
   const { m, p, q } = fixture();
@@ -72,7 +72,7 @@ function fixture() {
   m.command(false);
   assert(m.pending && !p.swing);
   for (let i = 0; i < 7; i++) m.step();
-  assert(!m.pending && p.swing > 0 && q.hp < 100);
+  assert(!m.pending && p.swing > 0 && q.stun > 0);
   m.command(true);
   assert(!m.pending);
 }
@@ -83,7 +83,7 @@ function fixture() {
   assert(p.owner === q && p.struggle === 1);
   m.command(true);
   assert(
-    !p.owner && !q.hold && p.body.collisionResponse && q.cd > 0 && p.hp === 100,
+    !p.owner && !q.hold && p.body.collisionResponse && q.cd > 0 && !p.dead,
   );
   m.step();
   assert(p.joints);

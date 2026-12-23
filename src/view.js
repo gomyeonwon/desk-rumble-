@@ -1,6 +1,6 @@
 import * as T from "three";
 import { fighter, pose } from "./animals.js";
-import { glove, prop, desk, cuttingMat, group } from "./art.js";
+import { boot, glove, prop, desk, cuttingMat, group } from "./art.js";
 const scene = new T.Scene(),
   cam = new T.PerspectiveCamera(37, 2, 0.08, 65);
 const sky = new T.TextureLoader().load("media/sky.webp");
@@ -31,14 +31,16 @@ sun.shadow.bias = -0.00028;
 const rim = new T.DirectionalLight("#a4ddff", 2.3);
 rim.position.set(-2, 3, -5);
 scene.add(sun, rim, new T.HemisphereLight("#e9f5ff", "#edba8a", 1.6));
-desk(scene);
-const mat = cuttingMat(scene);
+const platform = group(scene),
+  surface = group(platform);
+desk(surface);
+const mat = cuttingMat(surface);
 export function lighting(night) {
   mat.visible = night;
   rim.color.set(night ? "#6cdfff" : "#a4ddff");
   sun.color.set(night ? "#ffc3ba" : "#fff0d9");
 }
-const stage = group(scene);
+const stage = group(platform);
 function discard(root) {
   root.removeFromParent();
   root.traverse((o) => {
@@ -111,12 +113,18 @@ const aim = new T.Mesh(new T.CircleGeometry(0.15, 3), ring.material);
 aim.rotation.order = "YXZ";
 aim.rotation.x = -Math.PI / 2;
 stage.add(aim);
-const limit = ring.clone();
-limit.material = new T.MeshBasicMaterial({
-  color: 0xff5421,
-  side: T.DoubleSide,
-});
-stage.add(limit);
+const border = new T.LineLoop(
+  new T.BufferGeometry().setFromPoints(
+    [
+      [-7, -4.25],
+      [7, -4.25],
+      [7, 4.25],
+      [-7, 4.25],
+    ].map(([x, z]) => new T.Vector3(x, 0.035, z)),
+  ),
+  new T.LineBasicMaterial({ color: 0xff4919 }),
+);
+surface.add(border);
 const warning = ring.clone();
 warning.material = new T.MeshBasicMaterial({
   color: 0xff3c0b,
@@ -136,7 +144,36 @@ const arcs = Array.from({ length: 6 }, () => {
   stage.add(a);
   return a;
 });
-const fists = Array.from({ length: 6 }, () => glove(stage));
+function copyPart(part) {
+  const instance = part.clone();
+  stage.add(instance);
+  return instance;
+}
+const gloveModel = glove(stage),
+  bootModel = boot(stage);
+const fists = arcs.map((_, i) => (i ? copyPart(gloveModel) : gloveModel));
+const boots = arcs.map((_, i) => (i ? copyPart(bootModel) : bootModel));
+const sleeve = new T.BoxGeometry(0.13, 0.13, 1);
+const rubber = new T.MeshStandardMaterial({ color: 0x212234 });
+const arms = fists.map(() =>
+  [-1, 1].map(() => {
+    const arm = new T.Mesh(sleeve, rubber),
+      hand = copyPart(gloveModel);
+    stage.add(arm);
+    hand.scale.setScalar(0.66);
+    return { arm, hand };
+  }),
+);
+const starShape = new T.OctahedronGeometry(0.115);
+const yellow = new T.MeshBasicMaterial({ color: 0xffe22a });
+const sparks = fists.map(() =>
+  [0, 1, 2].map(() => {
+    const spark = new T.Mesh(starShape, yellow);
+    stage.add(spark);
+    return spark;
+  }),
+);
+let accent = 0;
 const dust = [],
   chip = new T.BoxGeometry(0.087, 0.087, 0.087),
   gold = new T.MeshBasicMaterial({ color: "#ffe268" });
@@ -153,7 +190,8 @@ export function knockCamera() {
   shake = 0.26;
 }
 export function impact(p) {
-  shake = p.id === 0 ? 0.12 : 0.044;
+  if (p.dazed && (!p.id || p.lastHit?.by.id === 0)) accent = 1;
+  shake = Math.max(shake, accent ? 0.21 : p.id === 0 ? 0.12 : 0.044);
   for (let i = 0; i < 9; i++) {
     let o = dust.shift();
     dust.push(o);
@@ -172,6 +210,7 @@ export function clear() {
   dust.forEach((o) => (o.visible = false));
   focus.set(0, 0, 0);
   zoom = 1;
+  accent = 0;
   shake = 0;
 }
 const pointer = document.querySelector("#you");
@@ -197,12 +236,47 @@ export function draw(m, skin, time, delta) {
     }
     for (const p of m.players) {
       const arc = arcs[p.id];
-      const fist = fists[p.id];
+      const kick = p.move === "kick";
+      const fist = kick ? boots[p.id] : fists[p.id];
+      boots[p.id].visible = fists[p.id].visible = false;
+      arms[p.id].forEach(({ arm, hand }, i) => {
+        arm.visible = hand.visible = !!p.hands;
+        if (!p.hands) return;
+        const joint = p.hands[i];
+        hand.position.copy(joint.bodyB.pointToWorldFrame(joint.pivotB));
+        const side = joint.pivotB.x;
+        arm.position.set(p.x + side * p.dz, p.at.y + 0.38, p.z - side * p.dx);
+        const delta = hand.position.clone().sub(arm.position);
+        arm.scale.z = delta.length();
+        arm.position.addScaledVector(delta, 0.5);
+        arm.quaternion.setFromUnitVectors(
+          new T.Vector3(0, 0, 1),
+          delta.normalize(),
+        );
+      });
+      sparks[p.id].forEach((star, i) => {
+        star.visible = !!p.dazed && p.stun > 0 && !p.dead && !p.owner;
+        if (!star.visible) return;
+        const a = time * 6 + i * 2.094;
+        star.position.set(
+          p.x + Math.sin(a) * 0.46,
+          p.at.y + 1.18,
+          p.z + Math.cos(a) * 0.38,
+        );
+        star.rotation.z = a;
+      });
       fist.visible =
         p.swing > 0 && !p.dead && !p.owner && !p.hold && p.stun <= 0;
       if (fist.visible) {
-        const l = 0.61 + 0.58 * Math.sin((Math.PI * p.swing) / 0.24);
-        fist.position.set(p.x + l * p.dx, p.at.y + 0.54, p.z + l * p.dz);
+        const l =
+          0.61 +
+          (kick ? 0.98 : p.move === "rush" ? 0.84 : 0.58) *
+            Math.sin((Math.PI * p.swing) / 0.24);
+        fist.position.set(
+          p.x + l * p.dx,
+          p.at.y + (kick ? -0.17 : 0.54),
+          p.z + l * p.dz,
+        );
         fist.rotation.y = Math.atan2(p.dx, p.dz);
       }
       arc.visible = p.swing > 0 && !p.dead && !p.owner;
@@ -215,7 +289,8 @@ export function draw(m, skin, time, delta) {
         "YXZ",
       );
       arc.scale.setScalar(
-        (p.hold ? 1.9 : 1.18) * (0.77 + 0.25 * Math.sin(p.swing * 13)),
+        (p.hold ? 1.9 : kick ? 1.68 : p.move === "rush" ? 1.5 : 1.18) *
+          (0.77 + 0.25 * Math.sin(p.swing * 13)),
       );
     }
     for (let i = 0; i < shadows.length; i++) {
@@ -225,8 +300,8 @@ export function draw(m, skin, time, delta) {
         !!p &&
         !p.dead &&
         !p.owner &&
-        Math.abs(p.x) < 7 &&
-        Math.abs(p.z) < 4.25 &&
+        Math.abs(p.x) < 7 * m.scale &&
+        Math.abs(p.z) < 4.25 * m.scale &&
         p.at.y < 2;
       if (o.visible) {
         o.position.set(p.x, 0.017, p.z);
@@ -260,9 +335,12 @@ export function draw(m, skin, time, delta) {
     aim.rotation.y = Math.atan2(me.dx, me.dz) + Math.PI / 6;
     ring.visible = !me.dead;
     ring.position.set(me.x, 0.024, me.z);
-    limit.visible = m.time > 45;
-    limit.scale.setScalar(m.radius / 0.61);
-    limit.position.y = 0.026;
+    surface.visible = m.scale > 0;
+    surface.scale.set(m.scale, 1, m.scale);
+    border.visible = m.time >= 45;
+    platform.rotation.z = m.tilt;
+    const rotation = platform.quaternion;
+    accent *= Math.exp(-delta * 6);
     for (let o of dust)
       if (o.visible) {
         o.position.addScaledVector(o.vel, delta);
@@ -276,16 +354,22 @@ export function draw(m, skin, time, delta) {
       ...live.map((q) => Math.hypot(q.x - target.x, q.z - target.z)),
     );
     const closeness = Math.min(1, Math.max(0, 1 - span / 11));
+    const rescue = me.ledge || me.climb;
     focus.lerp(
       new T.Vector3(
-        target.x * (0.13 + closeness * 0.45),
+        target.x * (rescue ? 0.72 : 0.13 + closeness * 0.45),
         0.21,
-        target.z * (0.14 + closeness * 0.36),
-      ),
+        target.z * (rescue ? 0.72 : 0.14 + closeness * 0.36),
+      ).applyQuaternion(rotation),
       1 - Math.exp(-delta * 4),
     );
-    zoom += (1 - closeness * 0.24 - zoom) * (1 - Math.exp(-delta * 2));
-    const far = Math.max(15.6, 26 / Math.max(cam.aspect, 0.6)) * zoom;
+    zoom +=
+      (1 - closeness * 0.24 - (rescue ? 0.1 : 0) - zoom) *
+      (1 - Math.exp(-delta * 2));
+    const far =
+      Math.max(15.6, 26 / Math.max(cam.aspect, 0.6)) *
+      zoom *
+      (1 - accent * 0.042 + Math.abs(m.tilt) * 0.46);
     cam.position.set(
       focus.x + shake * (Math.random() - 0.5),
       far * 0.76,
@@ -294,7 +378,13 @@ export function draw(m, skin, time, delta) {
     cam.lookAt(focus);
     shake *= 0.79;
     cam.updateMatrixWorld();
-    const uv = new T.Vector3(me.x, me.at.y + 1.65, me.z).project(cam);
+    const uv = new T.Vector3(
+      me.x,
+      Math.max(me.at.y, me.hold?.at.y ?? me.at.y) + 1.65,
+      me.z,
+    )
+      .applyQuaternion(rotation)
+      .project(cam);
     pointer.style.left = (uv.x + 1) * 50 + "%";
     pointer.style.top = (1 - uv.y) * 50 + "%";
   }
