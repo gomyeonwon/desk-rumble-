@@ -90,6 +90,7 @@ export function gap(j) {
     .distanceTo(j.bodyB.pointToWorldFrame(j.pivotB));
 }
 
+const maxGripForce = 19;
 class Clinch {
   constructor(a, b) {
     this.a = a;
@@ -111,7 +112,7 @@ class Clinch {
   }
   budget() {
     const cap =
-      (19 * step) / Math.sqrt(3) / (this.a.grip && this.b.grip ? 2 : 1);
+      (maxGripForce * step) / Math.sqrt(3) / (this.a.grip && this.b.grip ? 2 : 1);
     for (const r of [this.a, this.b])
       if (r.grip)
         for (const e of r.grip.equations) {
@@ -503,8 +504,13 @@ class Rig {
     const leanX = dx * amount * 0.09 + force.x * 0.014,
       leanZ = dz * amount * 0.09 + force.z * 0.014;
     // Bracing and pulling occupy the arms and reduce postural control.
-    const brace =
-      this.pair && !rising ? power * (this.hand ? 0.32 : 0.65) : power;
+    // Use the previous solved load to reduce available postural torque
+    // by at most half. Leave the get-up motor at its original strength.
+    let brace = power;
+    if (this.pair && !rising) {
+      const load = this.pair.tension / maxGripForce;
+      brace *= this.hand ? 0.32 / (1 + load) : 0.65;
+    }
     motor(base, leanX * 0.25, leanZ * 0.25, this.yaw, brace, 9);
     motor(chest, leanX, leanZ, this.yaw, brace, 12);
   }
