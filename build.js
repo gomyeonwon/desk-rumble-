@@ -40,3 +40,19 @@ for (const library of ["three", "cannon-es"]) {
     "dist/" + library + ".txt",
   );
 }
+
+mkdirSync("dist/compress", { recursive: true });
+for (const name of ["index.html", "style.css"])
+  copyFileSync("src/compress/" + name, "dist/compress/" + name);
+copyFileSync("node_modules/mediabunny/LICENSE", "dist/compress/LICENSE.txt");
+await build({
+  entryPoints: ["src/compress/app.js"],
+  bundle: true,
+  format: "esm",
+  minify: true,
+  target: "es2022",
+  outfile: "dist/compress/app.js",
+  banner: {
+    js: "/* Includes Mediabunny (MPL 2.0), https://github.com/Vanilagy/mediabunny — see LICENSE.txt */",
+  },
+});

@@ -25,6 +25,7 @@
     "@fontsource/space-grotesk": "^5.3.1",
     "cannon-es": "^0.20.0",
     "esbuild": "^0.28.2",
+    "mediabunny": "^1.66.8",
     "playwright": "^1.66.1",
     "prettier": "^3.10.3",
     "three": "^0.188.0"

@@ -60,3 +60,7 @@ node test/sim.js 200
 WebGL 2가 없으면 복원한 원본으로 이동한다. 3D 렌더링은 Three.js, 물리는 cannon-es, 글꼴은 Barlow Condensed와 Space Grotesk를 사용한다. 배포 폴더에 각 라이선스가 있다.
 
 소스는 src에 있다. dist는 임시 결과물이며 public/play는 현재 Render 설정에 맞춘 배포본이다. 배포 전 npm run stage로 갱신한다. 자세한 동작과 제약은 [개발 기록](DEVELOPMENT.md)에 정리했다.
+
+## 영상·사진 압축
+
+[압축 도구](https://desk-rumble.onrender.com/play/compress/)에서 5, 15, 30MB 중 목표를 고르고 파일 하나를 선택한다. 기본 목표는 15MB이며 채팅 첨부 한도와는 별개다. 원본을 전송하지 않고 브라우저에서 압축한다. 압축 완료 후 저장한 파일을 직접 첨부한다. 영상은 WebCodecs 지원과 기기 코덱에 따라 MP4 또는 WebM, 사진은 흰 배경 JPG로 변환한다. 압축 결과가 더 크면 원본을 유지한다. 구형 Safari, HEVC, HEIC 등의 지원은 기기별로 다르다.

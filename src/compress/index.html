@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#11131b" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'none'; img-src 'self' blob: data:; media-src blob:; worker-src blob:; object-src 'none'; form-action 'none'; base-uri 'none'"
+    />
+    <title>영상·사진 압축 | DESK RUMBLE</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <main>
+      <header><a href="../">DESK RUMBLE</a><span>MEDIA TOOLS</span></header>
+      <h1>영상·사진 압축</h1>
+      <p>
+        파일을 고르면 이 기기에서 바로 압축합니다.<br />서버로 전송하지 않고
+        원본도 그대로 둡니다.
+      </p>
+      <fieldset>
+        <legend>목표 용량</legend>
+        <label
+          ><input type="radio" name="cap" value="5" /><span>5 MB</span></label
+        >
+        <label
+          ><input type="radio" name="cap" value="15" checked /><span
+            >15 MB</span
+          ></label
+        >
+        <label
+          ><input type="radio" name="cap" value="30" /><span>30 MB</span></label
+        >
+      </fieldset>
+      <label id="drop">
+        <svg viewBox="0 0 98 76" width="98" height="76" aria-hidden="true">
+          <g transform="rotate(-12 38 35)">
+            <rect x="11" y="10" width="53" height="51" fill="#ad91ff" rx="8" />
+            <circle cx="25" cy="24" r="6" fill="#211d39" />
+            <path d="M14 51 33 32l11 11 6-6 11 14z" fill="#211d39" />
+          </g>
+          <g transform="rotate(9 60 45)">
+            <rect
+              x="32"
+              y="18"
+              width="57"
+              height="48"
+              fill="#dfff69"
+              rx="9"
+              stroke="#191c27"
+              stroke-width="4"
+            />
+            <path fill="#11131b" d="M54 31 72 42 54 53z" />
+          </g>
+        </svg>
+        <b id="pick">파일 선택</b><small>동영상 또는 사진 한 개</small>
+        <input type="file" id="file" accept="video/*,image/*,.mov,.m4v,.heic" />
+      </label>
+      <section id="job" hidden>
+        <div id="name"></div>
+        <div class="row">
+          <strong id="state" role="status"></strong><b id="pct"></b>
+        </div>
+        <progress max="1" value="0"></progress>
+        <p id="message"></p>
+        <video controls playsinline hidden></video
+        ><img alt="압축된 사진" hidden />
+        <a id="save" class="primary" hidden>파일 저장</a>
+        <button id="share" hidden>공유하기</button
+        ><button id="reset">취소</button>
+      </section>
+      <footer>
+        압축 후 ‘파일 저장’을 누르고 채팅에서 저장한 파일을 첨부하세요. 용량을
+        바꾸면 원본으로 다시 압축합니다.
+      </footer>
+    </main>
+  </body>
+</html>
