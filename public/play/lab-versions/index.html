@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DESK RUMBLE · 플레이테스트 목록</title>
+<style>
+*{box-sizing:border-box}
+body{background:#111923;color:#f6f8ff;font:16px/1.6 system-ui,sans-serif;margin:0 auto;max-width:940px;padding:5vh 5vw 8vh;word-break:keep-all}
+strong,code{color:#ffce3a}
+h1{margin:4px 0;font-size:clamp(28px,5vw,48px);letter-spacing:-.04em}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:16px}
+article{background:#1f2c3c;border-radius:16px;padding:20px}
+a{color:inherit;text-underline-offset:4px}
+article a{display:block;font:bold italic 22px/1.5 Arial,sans-serif}
+p{color:#ced8e4;margin:10px 0 16px}
+code{font-size:14px}
+</style>
+<strong>DESK RUMBLE　/　PLAYTEST</strong>
+<h1>플레이테스트 버전 목록</h1>
+<p>제목을 누르면 해당 버전이 열립니다. 가로 화면을 권장합니다. 실험판은 iPhone 실기기에서 확인하지 않았습니다.</p>
+<h2>새 실험판</h2>
+<section>
+<article><a href="../physics-lab-v2/">PHYSICS LAB 2 ↗</a>
+<p>강체 6개와 관절 5개로 팔다리를 움직입니다. 지형 7종에서 잡기와 점프를 시험해 보세요.</p>
+<p>손과 몸이 겹치거나 자세가 어색할 수 있습니다.</p><code>빌드 64471479</code></article>
+<article><a href="../photo-lab-v2/">PHOTO LAB 2 ↗</a>
+<p>사진 속 피사체의 윤곽으로 경기장 경계와 장애물을 만듭니다. 첫 분석 시 약 19 MB를 내려받습니다.</p>
+<p>강체 2개와 간이 깊이 모델을 사용합니다. 프레임 시간 p95가 최대 133.4 ms로 측정돼 화면이 끊길 수 있습니다.</p><code>빌드 44ddd937</code></article>
+</section>
+<h2>기존 실험판</h2>
+<section>
+<article><a href="../physics-lab/">PHYSICS LAB 1 ↗</a><p>강체 2개로 균형과 잡기를 시험합니다. 팔다리의 독립 충돌은 제한됩니다. 경기 중 더블탭을 방지합니다.</p><code>빌드 c086523</code></article>
+<article><a href="../photo-lab/">PHOTO LAB 1 ↗</a><p>기기에서 사진을 분석해 지형으로 바꿉니다. 깊이는 근사값이며 분석 실패 시 평면으로 전환합니다. 경기 중 더블탭을 방지합니다.</p><code>빌드 c086523</code></article>
+</section>
+<h2>기본 게임과 원본</h2>
+<section>
+<article><a href="../">DESK RUMBLE 0.9.1 ↗</a><p>여섯 동물이 벌이는 3D 생존전입니다. 한 명이 조작하며 나머지 다섯은 AI입니다. Lab 지형은 포함하지 않습니다.</p><code>배포 기준 cf025761</code></article>
+<article><a href="/">원본 프로토타입 ↗</a><p>처음 공개한 게임입니다. 이후 3D 게임과 Lab 변경 사항은 포함하지 않습니다. <a style="display:inline;font:inherit" href="../legacy/">동일한 보존본</a>도 실행할 수 있습니다.</p><code>빌드 4ba907d</code></article>
+</section>
+</html>
