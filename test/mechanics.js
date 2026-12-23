@@ -59,4 +59,37 @@ function fixture() {
   m.step();
   assert(m.done && m.winner && m.players.every((p) => p.rank > 0));
 }
+{
+  const { m, p, q } = fixture();
+  p.cd = 0.09;
+  m.command(false);
+  assert(m.pending && !p.swing);
+  for (let i = 0; i < 7; i++) m.step();
+  assert(!m.pending && p.swing > 0 && q.hp < 100);
+  m.command(true);
+  assert(!m.pending);
+}
+{
+  const { m, p, q } = fixture();
+  m.grab(q, p);
+  m.command(false);
+  assert(p.owner === q && p.struggle === 1);
+  m.command(true);
+  assert(
+    !p.owner && !q.hold && p.body.collisionResponse && q.cd > 0 && p.hp === 100,
+  );
+  m.step();
+  assert(p.joints);
+}
+{
+  const { m, p } = fixture();
+  const t = m.add("eraser", 0.2, 0.23, 0);
+  m.grab(p, t);
+  p.cd = 0.09;
+  m.command(true);
+  assert(m.pending);
+  m.release(p);
+  for (let i = 0; i < 10; i++) m.step();
+  assert(!m.pending && !p.hold);
+}
 console.log("mechanics passed");

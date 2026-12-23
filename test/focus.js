@@ -89,6 +89,44 @@ try {
   });
   console.log(checks);
   assert(Object.values(checks).every(Boolean));
+  const controls = await page.evaluate(() => {
+    qa.launch();
+    return new Promise((resolve) => {
+      const run = () => {
+        const m = qa.match;
+        if (m.time <= 0) return requestAnimationFrame(run);
+        const [p, q] = m.players;
+        const press = (id) =>
+          document
+            .getElementById(id)
+            .dispatchEvent(
+              new PointerEvent("pointerdown", {
+                bubbles: true,
+                cancelable: true,
+              }),
+            );
+        p.cd = 0.1;
+        press("hit");
+        const queued = !!m.pending;
+        window.dispatchEvent(new Event("blur"));
+        const cancelled = !m.pending;
+        q.at.set(p.x, 0.4, p.z - 1);
+        m.grab(q, p);
+        press("hit");
+        const first = p.struggle === 1 && p.owner === q;
+        press("grab");
+        resolve({
+          queued,
+          cancelled,
+          first,
+          escaped: !p.owner && !q.hold && p.body.collisionResponse,
+        });
+      };
+      requestAnimationFrame(run);
+    });
+  });
+  console.log(controls);
+  assert(Object.values(controls).every(Boolean));
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

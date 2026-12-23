@@ -192,6 +192,7 @@ export class Match {
   }
   hit(q, x, z, k, damage) {
     if (q.dead || q.owner) return;
+    if (!q.id) this.pending = null;
     this.release(q);
     let l = Math.hypot(x, z) || 1;
     k *= Math.min(1.15, 0.49 + this.time * 0.022);
@@ -203,6 +204,36 @@ export class Match {
     q.v.set((x / l) * k, Math.min(4, k * 0.38), (z / l) * k);
     q.body.angularVelocity.set((z / l) * 10, 4, (-x / l) * 10);
     this.events.push(["hit", q]);
+  }
+  // Keep at most one human command, and never turn a queued throw into a grab.
+  command(grab) {
+    const p = this.players[0];
+    this.pending = null;
+    if (this.done || this.bot) return;
+    if (p.owner) {
+      if (++p.struggle === 2) {
+        const holder = p.owner;
+        this.release(holder);
+        p.v.set(holder.dx * 2.4, 1.2, holder.dz * 2.4);
+        holder.cd = Math.max(holder.cd, 0.55);
+        holder.v.x -= holder.dx * 2;
+        holder.v.z -= holder.dz * 2;
+      }
+      return;
+    }
+    const wait = Math.max(p.cd, p.stun);
+    if (wait > 0) {
+      if (wait <= 0.14)
+        this.pending = {
+          grab,
+          held: p.hold,
+          ghost: p.dead,
+          until: this.time + 0.16,
+        };
+      return;
+    }
+    if (grab) this.grab(p);
+    else this.strike(p);
   }
   grab(p, target) {
     if (p.dead) {
@@ -263,6 +294,8 @@ export class Match {
     if (q.toy) this.ragdoll(q, false);
     p.hold = q;
     q.owner = p;
+    q.struggle = 0;
+    if (!q.id && q.toy) this.pending = null;
     p.grip = q.toy ? 1.35 : 7;
     q.body.collisionResponse = false;
     q.body.wakeUp();
@@ -441,6 +474,19 @@ export class Match {
       p.cd -= dt;
       p.swing -= dt;
       p.immune -= dt;
+      if (!p.id && this.pending) {
+        const { grab, held, ghost, until } = this.pending;
+        if (
+          p.owner ||
+          p.hold !== held ||
+          p.dead !== ghost ||
+          this.time > until ||
+          p.hp <= 0 ||
+          p.at.y < -0.6
+        )
+          this.pending = null;
+        else if (p.dead && p.cd <= 0) this.command(grab);
+      }
       if (p.dead) {
         if (p.link && (p.link.dead || (p.hang -= dt) < 0)) p.link = null;
         if (p.link) {
@@ -484,6 +530,7 @@ export class Match {
         p.az = input.z;
       }
       if (p.swing <= 0) this.face(p, p.ax, p.az);
+      if (!p.id && this.pending && p.cd <= 0) this.command(this.pending.grab);
       const speed =
         (p.id || this.bot ? 3.05 : 4.35) *
         (p.hold?.toy ? 0.72 : 1) *

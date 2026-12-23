@@ -72,6 +72,7 @@ function resetStick() {
   $("nub").style.transform = "";
 }
 function resetInput() {
+  if (m) m.pending = null;
   keys.clear();
   resetStick();
 }
@@ -113,7 +114,7 @@ function showHelp() {
   modal(
     "DESK RUMBLE",
     "HOW TO PLAY",
-    "조이스틱 / WASD  ·  이동\n잡기 / E  ·  한 번 더 누르면 던지기\n밀기 / Space  ·  들고 있으면 휘두르기\n탈락 후 잡기  ·  유령으로 매달리기",
+    "조이스틱 / WASD  ·  이동\n잡기 / E  ·  한 번 더 누르면 던지기\n밀기 / Space  ·  들고 있으면 휘두르기\n잡히면 두 번 눌러 탈출 · 탈락 후 잡기로 매달리기",
     m ? "계속하기" : "확인",
     closeDialog,
   );
@@ -135,9 +136,7 @@ $("audio").onclick = () => {
 };
 function action(grab) {
   if (document.hidden || !m || frozen || lead > 0 || m.done) return;
-  const p = m.players[0];
-  if (grab) m.grab(p);
-  else m.strike(p);
+  m.command(grab);
   effects();
 }
 $("hit").onpointerdown = (e) => {
@@ -232,10 +231,10 @@ function hud() {
     : "선풍기 작동 임박";
   $("status").textContent = p.dead ? "GHOST" : p.owner ? "잡혔다!" : "YOU";
   $("you").textContent = p.dead ? "GHOST" : "YOU";
-  $("hit").classList.toggle("wait", p.cd > 0 || p.stun > 0 || !!p.owner);
+  $("hit").classList.toggle("wait", !p.owner && (p.cd > 0 || p.stun > 0));
   $("grab").classList.toggle(
     "wait",
-    p.cd > 0 || (!p.dead && p.stun > 0) || !!p.owner,
+    !p.owner && (p.cd > 0 || (!p.dead && p.stun > 0)),
   );
   $("hp").style.width =
     (p.dead
@@ -256,6 +255,11 @@ function hud() {
     : p.hold
       ? "던지기"
       : "잡기";
+  if (p.owner) {
+    $("grab").textContent = $("hit").textContent = p.struggle
+      ? "한 번 더"
+      : "탈출 ×2";
+  }
   $("alert").textContent =
     lead > 0.38
       ? "READY"
