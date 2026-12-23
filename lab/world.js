@@ -124,9 +124,26 @@ class Rig {
   grab() {
     if (this.load || this.state !== "upright") return;
     const facing = this.direction;
-    const target = this.lab.mug;
+    if (this.chest.holder || !this.active) return;
+    // A body can be carried or carry something, never both.
+    const target = [this.lab.mug, ...this.lab.rigs.map((r) => r.chest)]
+      .filter(
+        (b) =>
+          b !== this.chest &&
+          !b.holder &&
+          !b.rig?.load &&
+          b.position.y > 0 &&
+          b.position.vsub(this.chest.position).dot(facing) >= -0.05,
+      )
+      .sort(
+        (a, b) =>
+          a.position.distanceTo(this.chest.position) -
+          b.position.distanceTo(this.chest.position),
+      )[0];
+    if (!target) return;
     const delta = target.position.vsub(this.chest.position);
-    if (delta.length() > 1.65 || delta.dot(facing) < -0.05) return;
+    if (delta.length() > 1.65) return;
+    target.holder = this;
     this.load = target;
 
     this.reach = Math.max(0.82, Math.hypot(delta.x, delta.z));
@@ -136,12 +153,17 @@ class Rig {
     if (!this.load) return;
     const q = this.load;
 
+    q.holder = null;
     this.load = null;
     if (throwing) {
       // Equal and opposite impulses: heavier loads leave more slowly.
       const push = this.direction.scale(4.4);
       push.y = 2.55;
-      q.applyImpulse(push);
+      // Impulse across the connected masses, preserving a little pitch.
+      if (q.rig) {
+        q.rig.base.applyImpulse(push.scale(0.38));
+        q.applyImpulse(push.scale(0.62));
+      } else q.applyImpulse(push);
       for (const b of this.parts) b.applyImpulse(push.scale(-b.mass / 1.1));
     }
   }
@@ -219,7 +241,10 @@ class Rig {
       dz * speed - base.velocity.z,
     );
     const force = limit(error.scale(13), 23);
-    force.scale((contact ? 1 : 0.14) * power, force);
+    force.scale(
+      (contact ? 1 : 0.14) * power * (chest.holder ? 0.38 : 1),
+      force,
+    );
     base.applyForce(force);
     const leanX = dx * amount * 0.09 + force.x * 0.014,
       leanZ = dz * amount * 0.09 + force.z * 0.014;
@@ -232,7 +257,8 @@ class Rig {
 }
 
 export class Lab {
-  constructor() {
+  constructor(count = 1) {
+    if (![1, 2].includes(count)) throw new RangeError("unsupported rig count");
     this.time = 0;
     this.world = new World({ gravity: new Vec3(0, -21, 0) });
     this.world.solver.iterations = 10;
@@ -242,6 +268,10 @@ export class Lab {
     this.mug = make(1.7, new Box(new Vec3(0.48, 0.56, 0.48)), 1, 0.56, 0);
     this.add(this.mug, 0.45);
     this.rigs = [new Rig(this, -1.8, 0)];
+    if (count === 2) {
+      this.mug.position.z = -1.65;
+      this.rigs.push(new Rig(this, 1.8, 0));
+    }
   }
   add(b, friction) {
     this.world.addBody(b);
@@ -258,7 +288,7 @@ export class Lab {
     this.world.addConstraint(j);
     return j;
   }
-  tick(input) {
+  tick(input, others) {
     this.time += step;
     this.supported.clear();
     for (const c of this.world.contacts) {
@@ -266,6 +296,14 @@ export class Lab {
       if (c.bj === this.desk) this.supported.add(c.bi);
     }
     this.rigs[0].control(input);
+    for (let i = 1; i < this.rigs.length; i++) {
+      const r = this.rigs[i];
+      const pos = r.base.position;
+      const a = this.time * 1.35 + i;
+      const x = 2.6 * Math.cos(a) - pos.x,
+        z = 1.2 * Math.sin(2 * a) - pos.z;
+      r.control(others ? others[i - 1] : { x, z });
+    }
     this.world.step(step);
   }
 }
