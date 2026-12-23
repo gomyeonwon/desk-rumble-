@@ -167,3 +167,11 @@ main 3ef79e1 위에 3d1fe9e로 두 결과물만 별도 경로에 추가했다. �
 - PR #8 lab/photo/qa.js의 접속 주소와 허용 경로를 /play/photo-lab/으로 변경해 실행했다. 844×390 모바일 Chromium에서 합성 PNG 4종 WASM 분석, 모델 요청 차단 시 평면 전환, 분석 보기, 세 손가락 동시 입력, 시뮬레이션 진행으로 승패 확인 및 재시작을 통과했다. 개인 사진은 사용하지 않았다.
 
 Render의 기존 live 배포는 dep-dclvab8u01pc73f90jm0 (60b2658)이다. 무료 사용량 잔여분 확인 불가 및 Cloud 프록시 CONNECT 403으로 공개 경로 검증이 불가능해 main 반영과 배포를 보류했다. 실제 iPhone Safari, 카메라, 일반 사진의 깊이 정확도와 WebGPU는 미검증이다.
+
+## Issue #11 · 두 Lab의 경기 중 더블탭 (c086523)
+
+- 기준 main d696a3f, 기존 live dep-dcm1ftdbedkc73957n8g. #7의 두 고정 커밋에서 재빌드한 원본이 게시 파일과 일치했다. 두 Lab은 조이스틱과 잡기·밀기·점프에 Pointer Events를 사용한다. 버튼, 캔버스와 상위 body·html의 계산된 touch-action은 none이지만 기본 탭 동작을 취소하는 touch 리스너가 없었다. iOS 원인 확정 전 예방 조치다.
+- #7과 동일하게 별도 작업 트리 두 곳에서 의존성을 설치한다. main 작업 트리 루트에서 npm ci 후 node lab/stage-touch.js <물리 작업 트리> <사진 작업 트리>를 실행한다. 두 HTML 템플릿에 lab/touch.js를 포함해 빌드하고 템플릿을 복원한다. 경기 표면과 표시용 오버레이의 취소 가능한 touchstart·touchend만 non-passive로 취소한다. 사진 분석·미리보기, 메뉴, 초기화는 제외한다. 기존 pointer 처리, 카메라, 원본과 운영 게임은 그대로다.
+- npm test, npm run stage, git diff --exit-code -- public/play, #6 npm run lab:test 및 #7의 로컬 게시 경로 검사와 두 Lab 브라우저 검사 통과. 원본 SHA256 일치. FULL_MATCH=1 npm run qa -- http://127.0.0.1:8100/play/ 최초 강제 승리 검사에서 2위가 나왔고 동일 파일 재실행에서 재시작 6회 및 29.47초 전체 경기 통과.
+- #7과 같은 로컬 서버에서 node test/lab-touch.js 실행. Chromium 156 모바일 에뮬레이션에서 양쪽 각각 잡기·놓기·점프 6회씩, 캔버스 6탭, 100/200/300ms 간격, 추가 클릭 0, 배율 1. 세 손가락 입력·취소, 가로→세로→가로 크기 전환과 초기화 통과. Linux WebKitGTK 2.52.6의 WebDriver 터치는 마우스로 전달됐다. 합성 이벤트로 경기 표면에서만 취소되는지 확인했다. iPhone Safari의 실제 확대 여부는 실기기에서 같은 순서로 확인해야 한다.
+- 검증 시점은 main 병합 전이다. 배포 ID와 공개 접속 결과는 연결된 PR에서 확인한다.
