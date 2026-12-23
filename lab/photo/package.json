@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@planby-tech/rmbg-webgpu": "0.2.1",
+    "onnxruntime-web": "1.27.0"
+  }
+}

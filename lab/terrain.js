@@ -98,37 +98,7 @@ export function terrain(id) {
     for (const [x, z, w, d, h] of blocks)
       body.addShape(new Box(new Vec3(w, h / 2, d)), new Vec3(x, h / 2, z));
   }
-  function boundary({ x, z }) {
-    let nearest,
-      inside = true;
-    for (const i of indices) {
-      const [a, b] = rim[i],
-        [u, v] = rim[(i + 1) % n],
-        dx = u - a,
-        dz = v - b;
-      if (dx * (z - b) < dz * (x - a)) inside = false;
-      const t = Math.max(
-        0,
-        Math.min(1, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz)),
-      );
-      const px = a + t * dx,
-        pz = b + t * dz,
-        dist = Math.hypot(x - px, z - pz);
-      if (!nearest || dist < nearest.dist)
-        nearest = {
-          dist,
-          point: new Vec3(px, height(px, pz), pz),
-          out: new Vec3(dz, 0, -dx).unit(),
-        };
-    }
-    if (!inside && nearest.dist > 1e-6)
-      nearest.out = new Vec3(
-        x - nearest.point.x,
-        0,
-        z - nearest.point.z,
-      ).unit();
-    return { ...nearest, inside };
-  }
+  const boundary = boundaryFor(rim, height);
   const spawns =
     id === "desk"
       ? [
@@ -159,5 +129,41 @@ export function terrain(id) {
     boundary,
     spawns,
     lane: narrow ? 0.4 : id === "pass" ? 0.16 : 1.2,
+  };
+}
+
+export function boundaryFor(rim, height) {
+  const n = rim.length,
+    indices = rim.map((_, i) => i);
+  return function boundary({ x, z }) {
+    let nearest,
+      inside = true;
+    for (const i of indices) {
+      const [a, b] = rim[i],
+        [u, v] = rim[(i + 1) % n],
+        dx = u - a,
+        dz = v - b;
+      if (dx * (z - b) < dz * (x - a)) inside = false;
+      const t = Math.max(
+        0,
+        Math.min(1, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz)),
+      );
+      const px = a + t * dx,
+        pz = b + t * dz,
+        dist = Math.hypot(x - px, z - pz);
+      if (!nearest || dist < nearest.dist)
+        nearest = {
+          dist,
+          point: new Vec3(px, height(px, pz), pz),
+          out: new Vec3(dz, 0, -dx).unit(),
+        };
+    }
+    if (!inside && nearest.dist > 1e-6)
+      nearest.out = new Vec3(
+        x - nearest.point.x,
+        0,
+        z - nearest.point.z,
+      ).unit();
+    return { ...nearest, inside };
   };
 }
