@@ -1,0 +1,43 @@
+<section id="studio">
+  <div class="intro">
+    <small>DESK RUMBLE　 /　 EXPERIMENT 13</small>
+    <h1>PHOTO <em>LAB</em></h1>
+    <p>사진 한 장으로 나만의 경기장을 만드세요.</p>
+    <div class="choices">
+      <label>사진 선택<input id="pick" type="file" accept="image/*" /></label>
+      <label id="cameraLabel"
+        >촬영<input
+          id="capture"
+          type="file"
+          accept="image/*"
+          capture="environment"
+      /></label>
+    </div>
+    <p id="progress" role="status">
+      사진은 이 기기에서만 처리합니다. 첫 분석 시 약 19 MB 다운로드.
+    </p>
+    <button id="skip" hidden>분석 중단 · 평면 사용</button>
+  </div>
+  <div id="strip" hidden>
+    <figure>
+      <canvas id="original"></canvas>
+      <figcaption>01　원본</figcaption>
+    </figure>
+    <figure>
+      <canvas id="mask"></canvas>
+      <figcaption>02　피사체</figcaption>
+    </figure>
+    <figure>
+      <canvas id="depth"></canvas>
+      <figcaption>03　합성 모델 근사</figcaption>
+    </figure>
+  </div>
+</section>
+<div id="review" hidden>
+  <p id="report"></p>
+  <button id="texture">사진 ON</button>
+  <button id="debug">충돌 OFF</button>
+  <button id="compare">분석 보기</button>
+  <button id="play">6인 경기 시작</button>
+</div>
+<button id="return" hidden>지형 보기</button>

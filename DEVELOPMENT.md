@@ -175,3 +175,67 @@ Render의 기존 live 배포는 dep-dclvab8u01pc73f90jm0 (60b2658)이다. 무료
 - npm test, npm run stage, git diff --exit-code -- public/play, #6 npm run lab:test 및 #7의 로컬 게시 경로 검사와 두 Lab 브라우저 검사 통과. 원본 SHA256 일치. FULL_MATCH=1 npm run qa -- http://127.0.0.1:8100/play/ 최초 강제 승리 검사에서 2위가 나왔고 동일 파일 재실행에서 재시작 6회 및 29.47초 전체 경기 통과.
 - #7과 같은 로컬 서버에서 node test/lab-touch.js 실행. Chromium 156 모바일 에뮬레이션에서 양쪽 각각 잡기·놓기·점프 6회씩, 캔버스 6탭, 100/200/300ms 간격, 추가 클릭 0, 배율 1. 세 손가락 입력·취소, 가로→세로→가로 크기 전환과 초기화 통과. Linux WebKitGTK 2.52.6의 WebDriver 터치는 마우스로 전달됐다. 합성 이벤트로 경기 표면에서만 취소되는지 확인했다. iPhone Safari의 실제 확대 여부는 실기기에서 같은 순서로 확인해야 한다.
 - 검증 시점은 main 병합 전이다. 배포 ID와 공개 접속 결과는 연결된 PR에서 확인한다.
+
+## #13 · PHOTO LAB 2 검토판
+
+main cf025761에서 분기했다. edc53fd는 #8의 554c801 소스와 #14의 터치 취소를 결합한다. 73dd4f1은 장애물이 스폰을 막는 경우를 보정한다. #9처럼 빌드 결과는 따로 준비한다. 이 브랜치는 public, 원본, Render 명령을 바꾸지 않으므로 기존 사이트에 실험판이 실리지 않는다. #12 PR #15의 지형·부착·경계 인터페이스를 검토했다. 그 버전은 6강체 처리 비용이 6인 p95 0.2→1.0 ms로 커지고 휴대폰에서 검증되지 않아 배포된 구형 2강체 컨트롤러를 기반으로 했다.
+
+### 무엇이 달라졌나
+
+- U²-Netp 320² 마스크에서 0.5를 넘는 가장 큰 4방향 연결 영역을 고른다. 48² 격자로 다시 표본화하고 좁은 돌출부를 넓히고 작은 틈과 내부 구멍을 메운다. 투영은 원본 종횡비와 카메라 단축을 보정하되 지나치게 긴 형태는 압축한다. 격자 면적을 약 45로 맞춘다.
+- 활성 칸의 삼각형만 Three와 Cannon Trimesh에 공유한다. 격자 인덱스로 근처 충돌 후보를 찾는다. 현 컨트롤러의 구형 충돌체 전용이다. 열린 옆면의 짙은 장식은 지지면이 아니다. 교차 횟수로 오목 경계의 안팎을 구분하고 가장 가까운 선분에서 매달린다. 즉시 복귀에 실패하던 추락 속도를 사진 지형에서만 상쇄한다.
+- 가장자리 거리, 밝기, 합성 깊이를 평활화하고 축별 기울기를 0.28로 제한한다. 높은 곳과 명암 차가 있는 곳에 최대 두 개의 고정 상자를 놓는다. 높이는 바닥 삼각형 기준이고 상자는 별도 충돌체다. 상자를 관통하는 잡기 선분을 차단한다. 원래 사물의 정확한 모양을 복원하지 않는다.
+- 경계와 상자에서 0.47 이상 떨어진 경로 칸의 연결을 확인하고 AI가 너비 우선 탐색으로 우회한다. 스폰 여유 0.76, 서로 1.52 이상을 확보하지 못하면 장애물을 줄인다. 마스크 품질·연결·스폰 검사 실패 또는 중단 시 평면 대체를 표시한다.
+- 미리보기에서 사진과 충돌망을 각각 전환할 수 있다. 녹색이 밝을수록 높고 노란 선이 낙사 경계다. 사진은 브라우저 안에서 디코딩하고 분석 워커를 매번 종료한다. 원본이나 픽셀을 전송·기록하지 않는다.
+
+### 공개 실사 검증
+
+[비교 캡처](lab/qa/13/compare.jpeg)는 위에서부터 얼굴, 누운 개, 서 있는 말, 커피잔과 받침, 퍼핀이다. 왼쪽은 운영판 텍스처만 QA에서 끈 모습, 가운데는 사진 OFF, 오른쪽은 충돌 ON이다. 모두 실제 #pick 흐름으로 분석했다. [이전 측정](lab/qa/13/before.txt)과 [변경 측정](lab/qa/13/after.txt)에 좌표와 결과가 있다. probes는 종료 x·z, 상자 접촉, 매달림, 복귀, 탈락 순이다. null은 탈락 플래그가 설정되지 않은 상태다.
+
+| 입력 | 경계 선분 | 종전 최고 | 새 중앙 / 최고 | 최대 경사 | 상자 | 연결된 이동 면적 | 1번 스폰에서 오른쪽 유지 |
+|---|---:|---:|---:|---:|---:|---:|---|
+| 얼굴 |148|0.130|0.261 / 0.683|21.6°|2|25.54|x 2.34 낙사|
+| 누운 개 |160|0.172|0.224 / 0.696|20.5°|2|24.47|x 1.65 충돌|
+| 서 있는 말 |182|0.163|0.118 / 0.461|17.9°|1|20.71|x −0.60 충돌|
+| 잔 |148|0.178|0.335 / 0.952|21.5°|2|26.19|x 3.55 낙사|
+| 퍼핀 |162|0.160|0.247 / 0.778|21.6°|2|19.70|x 5.95 낙사|
+
+기존은 모두 8×5.6, 경계 4개, 같은 6스폰, 상자 0개, 최대 9.09~9.46°다. 같은 0.47 여유로 계산한 기존 직사각형 내부는 약 32.90이다. 새 수치는 격자 근사이며 총면적은 다섯 판 모두 45다. 최소 스폰 여유 0.761, 쌍 간 최소 1.694. 삼각형 중심의 높이와 안팎 판정, 상자 9개 접촉, 최근접 경계에서 즉시 및 48틱 후 복귀 10회, 6인 5경기 종료를 확인했다. 1명 무입력과 AI 5명으로 일부 틱을 가속했다. 말 다리 사이는 열린 낙사 구간이다. 보이지 않는 몸 아래 공간, 코·볼과 컵 가장자리의 실측 형상은 복원하지 못했다. 얼굴은 어깨까지 포함하고 잔은 받침을 포함해 원반에 가깝다. 사람의 무텍스처 식별률과 재미는 미검증이다.
+
+### 모델과 자료
+
+- [패키지 고지](public/play/photo-lab/THIRD_PARTY_NOTICES.md)의 U²-Netp 4,574,861 B, Apache-2.0, ONNX Runtime Web 1.27 MIT. 기본 WASM 단일 스레드에서 실제 분할을 실행했다. depth.json 979 B는 MIT 합성 타원체 회귀 모델이다. 거리 정확도를 보장하지 않는다.
+- [Depth Anything V2 Small ONNX](https://huggingface.co/onnx-community/depth-anything-v2-small/tree/main/onnx)는 Apache-2.0이며 원본 99.1 MB, 양자화 27.3 MB다. 다운로드 재시도도 HTTP 403으로 실패했다. 포함하거나 실행하지 않았고 품질·속도 비교, iOS Safari 호환성과 피크 메모리는 확인할 수 없었다.
+- [Unsplash 무료 라이선스](https://unsplash.com/license)의 공개 미리보기 [얼굴](https://unsplash.com/photos/RzjoEORroMs) 252×256, [개](https://unsplash.com/photos/Zn5chZcnFRA) 256×134, [말](https://unsplash.com/photos/Huza8QOO3tc) 256×144, [퍼핀](https://unsplash.com/photos/pN_uAgvNfXk) 256×171을 썼다. [커피잔](https://github.com/scikit-image/scikit-image/blob/v0.21.0/skimage/data/coffee.png)은 Rachel Michetti의 [CC0 사진](https://github.com/scikit-image/scikit-image/blob/v0.21.0/skimage/data/_fetchers.py)이다. 사용자 개인 사진에 접근하지 않았고 입력 사진은 커밋하지 않았다. 공개 미리보기의 크롭·압축에 따라 결과가 달라질 수 있다.
+
+### 재현
+
+루트에서 아래 명령을 실행한다. 전후 비교에는 공개 샘플만 로컬 SAMPLES 폴더에 face.jpg, lie.png, stand.png, cup.png, bird.jpg로 준비한다. 미리보기 바이트 확인은 [입력 해시](lab/qa/13/samples.sha256)를 사용한다. 서버는 저장소 루트 대신 임시 게시 폴더만 제공한다.
+
+```sh
+npm ci
+npm ci --prefix lab/photo --ignore-scripts
+npm test
+npm run stage
+npm run lab:test
+node lab/photo/check.js
+npm run photo:build
+node lab/photo/stage.js --before
+python -m http.server 8100 --bind 127.0.0.1 --directory dist-lab/site
+# 다른 터미널에서 같은 저장소 루트와 SAMPLES 환경변수 사용
+node lab/photo/compare.js before
+npm run photo:stage
+node lab/photo/compare.js
+node lab/photo/qa.js
+node test/lab-touch.js
+FULL_MATCH=1 npm run qa -- http://127.0.0.1:8100/play/
+git diff --exit-code -- public
+```
+
+### 회귀와 배포 판단
+
+- npm test, stage, lab:test, photo/check.js 통과. 원본 SHA256 cc87ba6c7b0e3cbc056c7648dd8842b0e2b2d32e72e976f7c58f342d49aacf40 일치. 임시 게시 폴더를 기준으로 test/lab-staging.js의 비교 경로 두 곳만 바꿔 루트, /play/ 바이트·MIME, 잘못된 파일, 뒤로가기를 검사했다. 후보 폴더와 기존 public/play의 차이는 photo-lab/index.html과 worker.js뿐이다.
+- Chromium 156 모바일 에뮬레이션 844×390, SwiftShader. 일반 /play/ 41.60초 종료와 재시작 6회, 두 Lab 연타·다중 터치·취소·회전 검사 통과. /play/photo-lab/?gpu 에서는 WebGPU 워커가 WASM으로 전환됐다. 말 사진 추론 3457 ms 후 사진·충돌 전환, 세로와 가로, 경기 진입·재시작·사진 변경을 확인했다. WebGPU 실행 성공은 미확인이다.
+- [합성 그림 4장 및 요청 차단](lab/qa/13/synthetic.txt)에서는 모두 6인 종료, 모델 차단 시에만 평면 대체, 점프·낙사·다중 터치·재시작 통과. 강제 GC 후 페이지 JS 힙 10.1~12.5 MB, 지오메트리 54개(평면 52), 텍스처 8개다. 워커 추론 중 전체 메모리와 GPU 할당량은 미측정이다. [다른 Chromium 검사와 겹친 실사 실행](lab/qa/13/loaded.txt)에서는 p95 83.4~183.4 ms까지 지연됐다.
+- iPhone 실기기, Safari, 카메라 촬영 및 실제 플레이 재미는 확인하지 못했다. 사전학습 깊이 비교와 무텍스처 식별이 충분히 검증되지 않아 main 병합 및 Render 배포를 보류한다. #14의 마지막 기록은 cf025761, dep-dcm1q0lbedkc73964mog live다. 이번 환경에서 Render 작업 공간이 선택되지 않았고 [공개 경로](https://desk-rumble.onrender.com/play/photo-lab/) 요청도 프록시 HTTP 403으로 차단되어 현재 live 상태와 공개 파일은 독립적으로 확인하지 못했다.
+- 최종 단독 실사 재검사에서 분할 준비 648~974 ms, 추론 2152~3099 ms, 경기 7.92~19.82초였다. 출발 직후 40프레임 간격 p95는 위 표 순서로 기존 33.4/50.0/50.1/33.4/33.3 ms에서 33.4/50.1/133.4/116.6/50.0 ms로 바뀌었다. 강제 GC 전 JS 힙 18.9~30.8 MB. 짧은 표본이며 다른 검사와 겹치지 않아도 지연이 커져 모바일 성능 개선을 주장할 수 없다.
