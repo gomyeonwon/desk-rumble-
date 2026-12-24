@@ -1,0 +1,8 @@
+v5 [ 'hold=none', 'BODY=none', 'HTML=none' ]
+v5 [ 'jump=none', 'BODY=none', 'HTML=none' ]
+v5 [ 'CANVAS=none', 'BODY=none', 'HTML=none' ]
+v5 passed
+v6 [ 'hold=none', 'BODY=none', 'HTML=none' ]
+v6 [ 'jump=none', 'BODY=none', 'HTML=none' ]
+v6 [ 'CANVAS=none', 'BODY=none', 'HTML=none' ]
+v6 passed
