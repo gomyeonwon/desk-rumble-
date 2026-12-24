@@ -191,3 +191,9 @@ Render의 기존 live 배포는 dep-dclvab8u01pc73f90jm0 (60b2658)이다. 무료
 - 설치된 잠금 버전에서 npm test, npm run stage, node lab/v5/build.js 재생성 일치. 공개 변경은 목록과 신규 5판뿐이다. 원본 복원과 압축 해제 SHA256 cc87ba6c7b0e3cbc056c7648dd8842b0e2b2d32e72e976f7c58f342d49aacf40 일치. 루트가 legacy/index.html이고 play가 public/play인 로컬 미러에서 node test/lab-staging.js http://127.0.0.1:8111 통과. PHOTO는 파일 비교와 기존 잘못된 파일 처리만 확인했다.
 - 기존 /play/에서 임시 디렉터리로 이동해 FULL_MATCH=1 node <저장소>/test/browser.js http://127.0.0.1:8100/play/ 실행. 첫 실행 및 단독 재시도 모두 120행 오르기 탭 대기 중 #play가 입력을 가로챈 뒤 버튼이 사라져 30초 초과했다. 별도 임시 사본에서 844×390 유지, deviceScaleFactor 0.5, 낙하 직전 측정한 #jump 중심에 CDP touchStart·touchEnd를 보내는 방식으로 해당 탭만 바꿨다. 복귀, 재시작 6회, 전체 경기 45.18 시뮬레이션 초, 세로 전환까지 통과했다. 원래 검사의 시간 초과 원인은 미확정이다. 기존 게임·테스트 코드는 수정하지 않았다.
 - 병합 전 기록이다. 배포 결과와 공개 접속 여부는 #25 정산 참조.
+
+## #28 · PHYSICS LAB 6
+
+기준 096960c293f3ccaf47195762a81baf6a7df23580, 구현 0cedb1c6ab460125bddb1c444e51f8c0c1f85150. [실행](https://desk-rumble.onrender.com/play/physics-lab-v6/) · [절차·원시 자료·한계](lab/v6/README.md). 300틱 맞잡기 4→18/21, 원형·다리 회전 79틱 과부하, 동일 접촉 재획득 후 투척 없음. 1P 무입력 6인 각 30판 시간 종료 30→17, 다리 조기 탈락과 실시간 물리 p95 증가에 유의. iPhone과 재미 미검증.
+
+npm test, npm run stage, node lab/v6/build.js 재생성 일치. 기존 원본과 압축 해제 SHA256 cc87ba6c7b0e3cbc056c7648dd8842b0e2b2d32e72e976f7c58f342d49aacf40 일치. 로컬 미러에서 node test/lab-staging.js http://127.0.0.1:8100 통과. 별도 디렉터리에서 FULL_MATCH=1 node <저장소>/test/browser.js http://127.0.0.1:8100/play/ 복귀·재시작 6회·전체 경기 37.07초 통과. 공개 변경은 목록과 v6뿐이다. 병합 전 기록이며 배포 결과는 #28 정산 참조.

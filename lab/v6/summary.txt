@@ -1,0 +1,24 @@
+round 5 Counter({'시간 종료': 10}) {'out': 0, 'changes': 0, 'grabs': 833, 'releases': 833, 'throws': 214, 'down': 599, 'rises': 252, 'edge': 0}
+center %, x span, p95 median, longest, error, force 87.3 4.93 3.53 2.4 0.1394 19
+Counter({'path': 135050}) [52.41, 38.52, 9.06, 0.0]
+round 6 Counter({'시간 종료': 8, '4번 승리': 2}) {'out': 34, 'changes': 520, 'grabs': 410, 'releases': 410, 'throws': 149, 'down': 405, 'rises': 103, 'edge': 38}
+center %, x span, p95 median, longest, error, force 4.83 6.16 3.04 3.7167 0.1378 21.8505
+Counter({'chase': 22491, 'drive': 18679, 'evade': 17492, 'escape': 11110, 'resist': 10443, 'rise': 8043, 'space': 5159, 'twist': 2550, 'release': 2476, 'wait': 514, 'recover': 422}) [5.75, 20.47, 32.89, 40.89]
+bridge 5 Counter({'시간 종료': 10}) {'out': 16, 'changes': 0, 'grabs': 734, 'releases': 734, 'throws': 173, 'down': 686, 'rises': 231, 'edge': 1}
+center %, x span, p95 median, longest, error, force 78.65 4.82 3.59 2.4 0.1398 19
+Counter({'path': 118565}) [53.12, 37.51, 9.37, 0.0]
+bridge 6 Counter({'4번 승리': 4, '6번 승리': 3, '시간 종료': 2, '3번 승리': 1}) {'out': 48, 'changes': 300, 'grabs': 364, 'releases': 364, 'throws': 91, 'down': 421, 'rises': 60, 'edge': 42}
+center %, x span, p95 median, longest, error, force 12.47 4.68 2.7 3.0667 0.1378 23.0
+Counter({'escape': 12780, 'chase': 12259, 'evade': 11271, 'drive': 11010, 'resist': 4994, 'rise': 4849, 'space': 1537, 'release': 1428, 'twist': 704, 'recover': 610, 'wait': 514}) [24.22, 26.65, 24.82, 24.31]
+hill 5 Counter({'시간 종료': 10}) {'out': 0, 'changes': 0, 'grabs': 799, 'releases': 799, 'throws': 196, 'down': 877, 'rises': 267, 'edge': 0}
+center %, x span, p95 median, longest, error, force 87.63 4.92 4.09 2.4 0.1399 19
+Counter({'path': 135050}) [52.59, 37.45, 9.93, 0.04]
+hill 6 Counter({'시간 종료': 7, '6번 승리': 2, '동반 탈락': 1}) {'out': 41, 'changes': 424, 'grabs': 375, 'releases': 375, 'throws': 138, 'down': 390, 'rises': 98, 'edge': 35}
+center %, x span, p95 median, longest, error, force 2.54 5.87 3.03 3.4333 0.1354 22.0574
+Counter({'chase': 17355, 'drive': 16431, 'evade': 15115, 'escape': 11679, 'rise': 8342, 'resist': 7762, 'space': 4163, 'release': 2282, 'twist': 1427, 'wait': 514, 'recover': 376}) [5.7, 22.95, 36.32, 35.04]
+None 5 Counter({'시간 종료': 30}) {'out': 16, 'changes': 0, 'grabs': 2366, 'releases': 2366, 'throws': 583, 'down': 2162, 'rises': 750, 'edge': 1}
+center %, x span, p95 median, longest, error, force 84.53 4.89 3.61 2.4 0.1399 19
+Counter({'path': 388665}) [52.69, 37.84, 9.46, 0.01]
+None 6 Counter({'시간 종료': 17, '4번 승리': 6, '6번 승리': 5, '3번 승리': 1, '동반 탈락': 1}) {'out': 123, 'changes': 1244, 'grabs': 1149, 'releases': 1149, 'throws': 378, 'down': 1216, 'rises': 261, 'edge': 115}
+center %, x span, p95 median, longest, error, force 6.29 5.57 2.74 3.7167 0.1378 23.0
+Counter({'chase': 52105, 'drive': 46120, 'evade': 43878, 'escape': 35569, 'resist': 23199, 'rise': 21234, 'space': 10859, 'release': 6186, 'twist': 4681, 'wait': 1542, 'recover': 1408}) [10.37, 22.88, 32.05, 34.7]
